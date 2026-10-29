@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { SAFE_KEY_REGEX, createExtensions, textToDoc, type TemplateDef } from '@pdf-templates/schema';
-// Reuse the API's example so the spike starts with something real.
+import { IMAGE_SIZE_WIDTHS, SAFE_KEY_REGEX, createExtensions, textToDoc, type TemplateDef } from '@pdf-templates/schema';
+import { ImageUploadButton } from './components/ImageUploadButton';
 import exampleTemplate from '../../render-api/templates/invoice.template.json';
 import exampleData from '../../render-api/templates/invoice.sample.json';
 
-const example = exampleTemplate as unknown as TemplateDef;
-
 export function App() {
+
+  const example = exampleTemplate as unknown as TemplateDef;
   const [dataText, setDataText] = useState(JSON.stringify(exampleData, null, 2));
   const [headerText, setHeaderText] = useState('{{company}} - Invoice {{invoice_no}}');
   const [footerText, setFooterText] = useState('Page {page} of {total}');
@@ -16,10 +16,16 @@ export function App() {
   const [status, setStatus] = useState<{ kind: 'idle' | 'busy' | 'error'; msg?: string }>({ kind: 'idle' });
   const lastUrl = useRef<string | null>(null);
 
+
+
   const editor = useEditor({
     extensions: useMemo(() => createExtensions({ resizableTables: true }), []),
     content: example.body,
+    // Tiptap v3 doesn't re-render on selection change by default; the toolbar's active/disabled states need it.
+    shouldRerenderOnTransaction: true,
   });
+
+
 
   useEffect(() => () => { if (lastUrl.current) URL.revokeObjectURL(lastUrl.current); }, []);
   if (!editor) return null;
@@ -30,8 +36,10 @@ export function App() {
     if (!SAFE_KEY_REGEX.test(key)) { window.alert('Use letters, numbers, underscores and dots only, e.g. customer.name'); return null; }
     return key;
   };
-  const chain = () => editor.chain().focus();
 
+
+
+  const chain = () => editor.chain().focus();
   const insertVariable = () => { const key = ask('Variable key (e.g. customer.name)'); if (key) chain().insertContent({ type: 'variableChip', attrs: { key } }).run(); };
   const insertMatrix = () => { const key = ask('Data key holding { columns, rows } (e.g. matrix)'); if (key) chain().insertContent({ type: 'dynamicMatrixTable', attrs: { dataKey: key } }).run(); };
   const setRepeat = () => {
@@ -40,11 +48,24 @@ export function App() {
     const key = ask('Repeat this row for each item in data key (e.g. items)');
     if (key) chain().updateAttributes('tableRow', { repeatKey: key }).run();
   };
+  // Alignment buttons act on the selected image, otherwise on the current paragraph/heading.
+  const imageSelected = editor.isActive('image');
+  const align = (a: 'left' | 'center' | 'right') => {
+    if (imageSelected) chain().setImageAlign(a).run();
+    else chain().setTextAlign(a).run();
+  };
+  const isAligned = (a: 'left' | 'center' | 'right') =>
+    imageSelected ? editor.getAttributes('image').align === a : editor.isActive({ textAlign: a });
+  const isImageWidth = (w: number) => imageSelected && editor.getAttributes('image').width === w;
   const insertImage = () => {
     const src = window.prompt('Image URL (must be on the Gotenberg allow-list)')?.trim();
     if (src) chain().setImage({ src }).run();
   };
 
+
+
+
+  // function gets triggered when the user clicks the "Preview PDF" button. It sends the current template and sample data to the server for rendering.
   async function preview() {
     let data: unknown;
     try { data = JSON.parse(dataText); } catch { setStatus({ kind: 'error', msg: 'Sample data is not valid JSON' }); return; }
@@ -56,6 +77,7 @@ export function App() {
     };
     setStatus({ kind: 'busy' });
     try {
+      console.log('Rendering template', template, 'with data', data);
       const res = await fetch('/api/render', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ template, data }) });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -71,9 +93,13 @@ export function App() {
     }
   }
 
-  const B = ({ onClick, active, children, title }: { onClick: () => void; active?: boolean; children: React.ReactNode; title?: string }) => (
-    <button type="button" title={title} className={active ? 'active' : ''} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
+
+
+  const B = ({ onClick, active, disabled, children, title }: { onClick: () => void; active?: boolean; disabled?: boolean; children: React.ReactNode; title?: string }) => (
+    <button type="button" title={title} className={active ? 'active' : ''} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
   );
+
+
 
   return (
     <div className="layout">
@@ -91,11 +117,21 @@ export function App() {
           <B onClick={() => chain().deleteRow().run()}>-Row</B>
           <B onClick={() => chain().deleteColumn().run()}>-Col</B>
           <B onClick={() => chain().deleteTable().run()}>Del table</B>
+          <B onClick={() => chain().mergeCells().run()} disabled={!editor.can().mergeCells()} title="Drag across cells to select them, then merge">Merge cells</B>
+          <B onClick={() => chain().splitCell().run()} disabled={!editor.can().splitCell()} title="Cursor in a merged cell: split it back">Split cell</B>
           <B onClick={setRepeat} active={!!editor.getAttributes('tableRow').repeatKey} title="Cursor in a row: repeat it per API item">Repeat row</B>
           <span className="sep" />
           <B onClick={insertVariable}>{'{{ }} Variable'}</B>
           <B onClick={insertMatrix}>Dynamic table</B>
-          <B onClick={insertImage}>Image</B>
+          <B onClick={insertImage}>Image URL</B>
+          <ImageUploadButton editor={editor} />
+          <B onClick={() => chain().setImageSmall().run()} disabled={!imageSelected} active={isImageWidth(IMAGE_SIZE_WIDTHS.small)} title="Click an image first">Small image</B>
+          <B onClick={() => chain().setImageMedium().run()} disabled={!imageSelected} active={isImageWidth(IMAGE_SIZE_WIDTHS.medium)} title="Click an image first">Medium image</B>
+          <B onClick={() => chain().setImageLarge().run()} disabled={!imageSelected} active={isImageWidth(IMAGE_SIZE_WIDTHS.large)} title="Click an image first">Large image</B>
+          <span className="sep" />
+          <B onClick={() => align('left')} active={isAligned('left')}>Left</B>
+          <B onClick={() => align('center')} active={isAligned('center')}>Center</B>
+          <B onClick={() => align('right')} active={isAligned('right')}>Right</B>
         </div>
         <EditorContent editor={editor} className="page" />
         <label>Header (supports {'{{key}}'})<input value={headerText} onChange={(e) => setHeaderText(e.target.value)} /></label>

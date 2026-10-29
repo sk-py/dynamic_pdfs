@@ -27,4 +27,6 @@ textarea { font-family: ui-monospace, monospace; font-size: 12px; }
 .ProseMirror tr[data-repeat-key] td:first-child::before { content: "repeat: " attr(data-repeat-key); }
 .variable-chip { background: #dcfce7; border: 1px solid #86efac; border-radius: 4px; padding: 0 4px; font-family: ui-monospace, monospace; font-size: .9em; }
 .matrix-block { padding: 10px; border: 2px dashed #94a3b8; background: #f8fafc; color: #475569; margin: 0 0 1em; }
+.ProseMirror img { max-width: 100%; height: auto; }
+.toolbar button:disabled { opacity: .6; cursor: progress; }
 .ProseMirror-selectednode { outline: 2px solid #3b82f6; }

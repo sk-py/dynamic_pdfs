@@ -75,6 +75,59 @@ export function withRepeatKey<T extends AnyNode>(base: T): T {
   }) as T;
 }
 
+export type ImageAlign = 'left' | 'center' | 'right';
+export type ImageSize = 'small' | 'medium' | 'large';
+
+const IMAGE_ALIGN_STYLE: Record<ImageAlign, string> = {
+  left: 'display: block; margin-left: 0; margin-right: auto;',
+  center: 'display: block; margin-left: auto; margin-right: auto;',
+  right: 'display: block; margin-left: auto; margin-right: 0;',
+};
+
+/** Preset widths in px (A4 content area is roughly 680px wide). Height is dropped so the aspect ratio holds. */
+export const IMAGE_SIZE_WIDTHS: Record<ImageSize, number> = { small: 80, medium: 260, large: 480 };
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    imageLayout: {
+      setImageSmall: () => ReturnType;
+      setImageMedium: () => ReturnType;
+      setImageLarge: () => ReturnType;
+      setImageAlign: (align: ImageAlign) => ReturnType;
+    };
+  }
+}
+
+/** Adds `align` + size/align commands to the image node, rendered as block + auto margins so editor and PDF match. */
+export function withImageLayout<T extends AnyNode>(base: T): T {
+  return base.extend({
+    addCommands() {
+      const setSize = (size: ImageSize) => () => ({ commands }: any) =>
+        commands.updateAttributes(this.name, { width: IMAGE_SIZE_WIDTHS[size], height: null });
+      return {
+        ...(this as any).parent?.(),
+        setImageSmall: setSize('small'),
+        setImageMedium: setSize('medium'),
+        setImageLarge: setSize('large'),
+        setImageAlign: (align: ImageAlign) => ({ commands }: any) => commands.updateAttributes(this.name, { align }),
+      };
+    },
+    addAttributes() {
+      return {
+        ...(this as any).parent?.(),
+        align: {
+          default: null,
+          parseHTML: (el: HTMLElement) => el.getAttribute('data-align'),
+          renderHTML: (attrs: Record<string, any>) => {
+            const style = IMAGE_ALIGN_STYLE[attrs.align as ImageAlign];
+            return style ? { 'data-align': attrs.align, style } : {};
+          },
+        },
+      };
+    },
+  }) as T;
+}
+
 /** Adds an inline `style` attribute to cells/headers. Values are only ever written by the server's matrix builder. */
 export function withCellStyle<T extends AnyNode>(base: T): T {
   return base.extend({
