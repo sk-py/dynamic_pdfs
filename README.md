@@ -25,6 +25,23 @@ npm run smoke          # needs Gotenberg: writes PDFs to apps/render-api/out/
 Open http://localhost:5173, press **Preview PDF**.
 
 ## Using it from your existing app
+
+Call `POST http://localhost:4000/render` with a `templateId` and the data object. The server loads the saved template, fills it with the supplied data, and returns the PDF bytes with `Content-Type: application/pdf`.
+
+```json
+{
+  "templateId": "invoice",
+  "data": {
+    "invoice_no": "INV-2026-001",
+    "customer": { "name": "Asha Patel" },
+    "items": [{ "name": "Widget", "qty": 2, "price": "100.00" }],
+    "total": "200.00"
+  }
+}
+```
+
+For `templateId: "invoice"`, the template file is `apps/render-api/templates/invoice.template.json`. The `data` field is required. If `API_KEY` is set on the server, callers must also send it in the `x-api-key` header. Gotenberg must be running for PDF generation.
+
 ```
 POST /render   { "templateId": "invoice", "data": { ... } }      -> application/pdf
 POST /render   { "template": { body, header?, footer?, page? }, "data": { ... } }   (what the editor preview uses)

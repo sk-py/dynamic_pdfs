@@ -16,6 +16,7 @@ import { TemplateError } from './errors';
 const MAX_DEPTH = 40;
 const MAX_ROWS = 5000;
 const MAX_COLUMNS = 50;
+const MAX_INLINE_IMAGE_LENGTH = 4_000_000;
 
 const extensions = createExtensions();
 
@@ -93,6 +94,24 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
   return { type: 'table', content: [headerRow, ...bodyRows] };
 }
 
+function resolveImageSource(src: string, scope: unknown, root: Record<string, any>): string | null {
+  const placeholder = src.match(/^\{\{([a-zA-Z0-9_.]+)\}\}$/);
+  if (!placeholder) return src;
+
+  const resolved = resolveValue(placeholder[1], scope, root).trim();
+  if (!resolved) return null;
+  if (resolved.length > MAX_INLINE_IMAGE_LENGTH) throw new TemplateError('Inline image is too large');
+  if (/^data:image\/(?:png|jpeg|webp);base64,[a-z\d+/]+=*$/i.test(resolved)) return resolved;
+
+  try {
+    const url = new URL(resolved);
+    if (url.protocol === 'https:' && !url.username && !url.password) return resolved;
+  } catch {
+    // The value is not an absolute URL.
+  }
+  throw new TemplateError('Image values must be HTTPS URLs or base64 PNG, JPEG, or WebP data URLs');
+}
+
 function walk(nodes: JSONNode[], root: Record<string, any>, scope: unknown, depth: number): JSONNode[] {
   if (depth > MAX_DEPTH) throw new TemplateError('Template is nested too deeply');
   const out: JSONNode[] = [];
@@ -123,6 +142,12 @@ function walk(nodes: JSONNode[], root: Record<string, any>, scope: unknown, dept
     if (node.type === 'dynamicMatrixTable') {
       const table = buildMatrixTable(node, root);
       if (table) out.push(table);
+      continue;
+    }
+
+    if (node.type === 'image' && typeof node.attrs?.src === 'string') {
+      const src = resolveImageSource(node.attrs.src, scope, root);
+      if (src) out.push({ ...node, attrs: { ...node.attrs, src } });
       continue;
     }
 

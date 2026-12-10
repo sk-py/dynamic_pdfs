@@ -38,7 +38,7 @@ describe('POST /render', () => {
   });
   it('404 for an unknown stored template', async () => {
     const app = buildServer({ render: okRender });
-    const res = await app.inject({ method: 'POST', url: '/render', payload: { templateId: 'does-not-exist' } });
+    const res = await app.inject({ method: 'POST', url: '/render', payload: { templateId: 'does-not-exist', data: {} } });
     expect(res.statusCode).toBe(404);
   });
   it('enforces x-api-key when API_KEY is set (health stays open)', async () => {
