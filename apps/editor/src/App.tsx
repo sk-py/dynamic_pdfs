@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { IMAGE_SIZE_WIDTHS, SAFE_KEY_REGEX, createExtensions, textToDoc, type TemplateDef } from '@pdf-templates/schema';
 import { ImageUploadButton } from './components/ImageUploadButton';
-import exampleTemplate from '../../render-api/templates/invoice.template.json';
-import exampleData from '../../render-api/templates/invoice.sample.json';
+import exampleTemplate from '../../render-api/templates/service-breakdown.template.json';
+import exampleData from '../../render-api/templates/service-breakdown.sample.json';
+
+const DEFAULT_HEADER_TEXT = 'TATSUNO INDIA PRIVATE LIMITED';
+const DEFAULT_FOOTER_TEXT = 'System generated report  |  B-31 & B-32 MIDC Industrial Area, Taloja, District Raigad 410208, Maharashtra, India  |  tatsuno.co.in';
 
 export function App() {
 
   const example = exampleTemplate as unknown as TemplateDef;
   const [dataText, setDataText] = useState(JSON.stringify(exampleData, null, 2));
-  const [headerText, setHeaderText] = useState('{{company}} - Invoice {{invoice_no}}');
-  const [footerText, setFooterText] = useState('Page {page} of {total}');
+  const [headerText, setHeaderText] = useState(DEFAULT_HEADER_TEXT);
+  const [footerText, setFooterText] = useState(DEFAULT_FOOTER_TEXT);
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<{ kind: 'idle' | 'busy' | 'error'; msg?: string }>({ kind: 'idle' });
@@ -71,9 +74,13 @@ export function App() {
     try { data = JSON.parse(dataText); } catch { setStatus({ kind: 'error', msg: 'Sample data is not valid JSON' }); return; }
     const template: TemplateDef = {
       body: editor!.getJSON() as TemplateDef['body'],
-      header: headerText.trim() ? textToDoc(headerText) : undefined,
-      footer: footerText.trim() ? textToDoc(footerText) : undefined,
-      page: { size: 'A4', orientation },
+      header: headerText.trim()
+        ? headerText === DEFAULT_HEADER_TEXT ? example.header : textToDoc(headerText)
+        : undefined,
+      footer: footerText.trim()
+        ? footerText === DEFAULT_FOOTER_TEXT ? example.footer : textToDoc(footerText)
+        : undefined,
+      page: { ...example.page, size: 'A4', orientation },
     };
     setStatus({ kind: 'busy' });
     try {
@@ -144,7 +151,7 @@ export function App() {
         </label>
         <label>Sample data (JSON)<textarea rows={10} value={dataText} onChange={(e) => setDataText(e.target.value)} spellCheck={false} /></label>
         <button type="button" className="primary" onClick={preview} disabled={status.kind === 'busy'}>
-          {status.kind === 'busy' ? 'Rendering…' : 'Preview PDF (server-rendered)'}
+          {status.kind === 'busy' ? 'Generating...' : 'Generate PDF'}
         </button>
         {status.kind === 'error' && <p className="error">{status.msg}</p>}
       </section>
