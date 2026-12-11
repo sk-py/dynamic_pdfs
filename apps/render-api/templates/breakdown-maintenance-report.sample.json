@@ -1,0 +1,225 @@
+{
+  "jobDate": "27/10/2026",
+  "jobNo": "2026-10-N-00713",
+  "attendedDate": "06/11/2026",
+  "startTime": "13:17",
+  "outletName": "DAK",
+  "serviceReportNumber": "DUBKD-222820",
+  "oilCompanyRoCode": "HRT017",
+  "siteAddress": "Enter site address",
+  "customerOrOilCompany": "Enter customer / oil company",
+  "engineerBaseLocation": "Enter base location",
+  "jobAttendedBy": "Enter engineer name",
+  "jobCategory": "NUPI",
+  "outletCode": "RON10000",
+  "oilCompanyComplaintNumber": "",
+  "jobNumber": "",
+  "equipmentModelNumber": "NUPI",
+  "equipmentSerialNumber": "",
+  "epromVersionNumber": "00",
+  "natureOfProblemReported": "Describe the reported problem",
+  "equipmentParameters": {
+    "columns": [
+      {
+        "key": "parameter",
+        "label": "Parameter"
+      },
+      {
+        "key": "standard",
+        "label": "Standard"
+      },
+      {
+        "key": "actual",
+        "label": "Actual"
+      }
+    ],
+    "rows": [
+      {
+        "parameter": "Supply Voltage",
+        "standard": "230 V ? 10%",
+        "actual": ""
+      },
+      {
+        "parameter": "Voltage - Earth Vs Neutral",
+        "standard": "0 V to 2 V",
+        "actual": ""
+      }
+    ]
+  },
+  "nozzleReadings": {
+    "columns": [
+      {
+        "key": "nozzleNumber",
+        "label": "Nozzle No."
+      },
+      {
+        "key": "productName",
+        "label": "Product Name"
+      },
+      {
+        "key": "totalizerBefore",
+        "label": "Totalizer Before"
+      },
+      {
+        "key": "totalizerAfter",
+        "label": "Totalizer After"
+      },
+      {
+        "key": "flowAfter",
+        "label": "Flowrate LPM After"
+      },
+      {
+        "key": "flowBefore",
+        "label": "Flowrate LPM Before"
+      },
+      {
+        "key": "kFactor",
+        "label": "K-Factor"
+      },
+      {
+        "key": "remarks",
+        "label": "Remarks"
+      }
+    ],
+    "rows": []
+  },
+  "identifiedProblems": {
+    "columns": [
+      {
+        "key": "serialNo",
+        "label": "S.No."
+      },
+      {
+        "key": "problem",
+        "label": "Actual Problem Identified"
+      },
+      {
+        "key": "pictureReference",
+        "label": "Picture Reference Before"
+      }
+    ],
+    "rows": []
+  },
+  "rootCauseAnalysis": {
+    "columns": [
+      {
+        "key": "serialNo",
+        "label": "S.No."
+      },
+      {
+        "key": "rootCause",
+        "label": "Root Cause Analysis"
+      },
+      {
+        "key": "pictureReference",
+        "label": "Picture Reference RCA Before"
+      }
+    ],
+    "rows": []
+  },
+  "actionsTaken": {
+    "columns": [
+      {
+        "key": "serialNo",
+        "label": "S.No."
+      },
+      {
+        "key": "action",
+        "label": "Action Taken"
+      },
+      {
+        "key": "pictureReference",
+        "label": "Picture Reference AT After"
+      }
+    ],
+    "rows": []
+  },
+  "suggestionOrInput": "",
+  "contactedTsd": "",
+  "tsdConsultationTime": "",
+  "newParts": {
+    "columns": [
+      {
+        "key": "description",
+        "label": "New Item Description"
+      },
+      {
+        "key": "code",
+        "label": "New Item Code"
+      },
+      {
+        "key": "uom",
+        "label": "UOM"
+      },
+      {
+        "key": "godown",
+        "label": "Godown"
+      },
+      {
+        "key": "oemSerial",
+        "label": "OEM Part / Serial No."
+      },
+      {
+        "key": "billable",
+        "label": "Billable"
+      },
+      {
+        "key": "qtyBill",
+        "label": "New Qty Bill"
+      },
+      {
+        "key": "qtyNoBill",
+        "label": "New Qty No Bill"
+      },
+      {
+        "key": "count",
+        "label": "New Count"
+      }
+    ],
+    "rows": []
+  },
+  "oldParts": {
+    "columns": [
+      {
+        "key": "description",
+        "label": "Old Item Description"
+      },
+      {
+        "key": "code",
+        "label": "Old Item Code"
+      },
+      {
+        "key": "oemSerial",
+        "label": "Old OEM Part / Serial No."
+      },
+      {
+        "key": "uom",
+        "label": "Old UOM"
+      },
+      {
+        "key": "carriedBack",
+        "label": "Carried Back to HO"
+      },
+      {
+        "key": "leftAtSite",
+        "label": "Left at Site"
+      },
+      {
+        "key": "nonReturnable",
+        "label": "Non Returnable / Disposable"
+      },
+      {
+        "key": "count",
+        "label": "Old Count"
+      }
+    ],
+    "rows": []
+  },
+  "breakdownReportStatus": "",
+  "endTime": "",
+  "tatsunoRepresentativeName": "",
+  "tatsunoRepresentativeSignature": "",
+  "retailOutletComments": "",
+  "retailOutletFeedback": "",
+  "retailOutletRepresentative": ""
+}

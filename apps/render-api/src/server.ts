@@ -34,7 +34,7 @@ const requestSchema = z
   .object({
     templateId: z.string().regex(/^[a-z0-9_-]{1,64}$/).optional(),
     template: templateSchema.optional(),
-    data: z.record(z.string(), z.unknown()).default({}),
+    data: z.record(z.string(), z.unknown()),
   })
   .refine((b) => b.templateId || b.template, { message: 'Provide templateId or template' });
 
@@ -57,7 +57,7 @@ export function buildServer(deps: { render?: Renderer; loadTemplate?: (id: strin
 
   app.get('/health', async () => ({ ok: true }));
 
-  // Used by your app (templateId + data) and by the editor's Preview button (inline template + data).
+  // Callers provide templateId + data. The editor may send an inline template + data for previews.
   app.post('/render', async (req, reply) => {
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request', details: parsed.error.issues });

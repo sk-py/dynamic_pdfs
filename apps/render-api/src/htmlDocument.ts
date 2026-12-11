@@ -61,10 +61,14 @@ const FONT_STACK = `"Noto Sans","DejaVu Sans","Liberation Sans",Arial,sans-serif
 export function buildBodyDocument(innerHtml: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;padding:0}
-  body{font-family:${FONT_STACK};font-size:12px;line-height:1.45;color:#111}
-  p{margin:0 0 .6em}
-  table{border-collapse:collapse;width:100%;margin:0 0 1em}
-  th,td{border:1px solid #9ca3af;padding:4px 6px;text-align:left;vertical-align:top}
+  body{font-family:${FONT_STACK};font-size:11px;line-height:1.25;color:#111}
+  p{margin:0 0 .25em;white-space:pre-wrap}
+  h1,h2,h3{line-height:1.15}
+  h1{font-size:18px;margin:.4em 0 .5em}
+  h2{font-size:14px;margin:.6em 0 .5em}
+  h3{font-size:12px;margin:.45em 0 .5em}
+  table{border-collapse:collapse;width:100%;margin:0 0 .5em}
+  th,td{border:1px solid #9ca3af;padding:2px 4px;text-align:left;vertical-align:top;line-height:1.2}
   th{background:#f1f5f9}
   thead{display:table-header-group}
   tr{break-inside:avoid}
@@ -76,6 +80,9 @@ export function buildHeaderFooterDocument(innerHtml: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;padding:0}
   body{font-family:${FONT_STACK};font-size:9px;color:#444;width:100%;padding:0 15mm;box-sizing:border-box}
-  p{margin:0}
+  p{margin:0;white-space:pre-wrap}
+  table{width:100%;border-collapse:collapse;margin:0}
+  td,th{border:0;padding:0 6px;vertical-align:middle}
+  img{display:block;max-width:160px;height:auto}
 </style></head><body>${applyPageTokens(innerHtml)}</body></html>`;
 }
