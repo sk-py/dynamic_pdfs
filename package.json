@@ -6,6 +6,7 @@
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
     "gotenberg": "docker compose up -d",
+    "dev:local-api": "npm run local -w apps/render-api",
     "dev:api": "npm run dev -w apps/render-api",
     "dev:editor": "npm run dev -w apps/editor",
     "test": "npm run test -w apps/render-api",

@@ -53,6 +53,16 @@ export function resolveValue(key: string, rowScope: unknown, root: Record<string
 
 const textNode = (text: string): JSONNode[] => (text.length > 0 ? [{ type: 'text', text }] : []); // ProseMirror forbids empty text nodes
 
+const imageSourcePattern = /^(https?:\/\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i;
+
+function matrixCell(value: unknown, imageColumn: boolean): JSONNode {
+  if (!imageColumn) return { type: 'paragraph', content: textNode(value == null ? '' : String(value)) };
+  if (typeof value === 'string' && imageSourcePattern.test(value)) {
+    return { type: 'image', attrs: { src: value, width: 80 } };
+  }
+  return { type: 'paragraph' };
+}
+
 function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode | null {
   const dataKey = String(node.attrs?.dataKey ?? '');
   if (!SAFE_KEY_REGEX.test(dataKey)) throw new TemplateError(`Invalid matrix dataKey: "${dataKey}"`);
@@ -61,7 +71,7 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
   const fontSize = SAFE_FONT_SIZE_REGEX.test(node.attrs?.fontSize) ? node.attrs!.fontSize : '12px';
 
   const matrix = root[dataKey];
-  const columns: Array<{ key: string; label: string }> =
+  const columns: Array<{ key: string; label: string; type?: string }> =
     isPlainObject(matrix) && Array.isArray(matrix.columns) ? matrix.columns : [];
   const rows: unknown[] = isPlainObject(matrix) && Array.isArray(matrix.rows) ? matrix.rows : [];
 
@@ -85,12 +95,12 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
       return {
         type: 'tableCell',
         attrs: { style: `font-size: ${fontSize};` },
-        content: [{ type: 'paragraph', content: textNode(raw == null ? '' : String(raw)) }],
+        content: [matrixCell(raw, col?.type === 'image')],
       };
     }),
   }));
 
-  return { type: 'table', content: [headerRow, ...bodyRows] };
+  return { type: 'table', ...(node.attrs?.gapAfter != null && { attrs: { gapAfter: node.attrs.gapAfter } }), content: [headerRow, ...bodyRows] };
 }
 
 function walk(nodes: JSONNode[], root: Record<string, any>, scope: unknown, depth: number): JSONNode[] {
@@ -98,6 +108,14 @@ function walk(nodes: JSONNode[], root: Record<string, any>, scope: unknown, dept
   const out: JSONNode[] = [];
 
   for (const node of nodes) {
+    if (node.type === 'image') {
+      const binding = /^\{\{([^{}]+)\}\}$/.exec(String(node.attrs?.src));
+      if (binding) {
+        const src = resolveValue(binding[1], scope, root);
+        if (imageSourcePattern.test(src)) out.push({ ...node, attrs: { ...node.attrs, src } });
+        continue;
+      }
+    }
     if (node.type === 'variableChip') {
       const value = resolveValue(String(node.attrs?.key ?? ''), scope, root);
       if (value.length > 0) {

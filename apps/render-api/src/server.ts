@@ -1,6 +1,11 @@
+import { definition, registerEditor } from './editorApi';
+import { TemplateService, fail } from './templateService';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { Pool } from 'pg';
+import { PgStore } from './postgres';
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
 import { z } from 'zod';
 import type { TemplateDef } from '@pdf-templates/schema';
 import { TemplateError } from './errors';
@@ -14,20 +19,7 @@ const templateSchema = z.object({
   body: nodeSchema,
   header: nodeSchema.optional(),
   footer: nodeSchema.optional(),
-  page: z
-    .object({
-      size: z.enum(['A4', 'Letter']).optional(),
-      orientation: z.enum(['portrait', 'landscape']).optional(),
-      marginsMm: z
-        .object({
-          top: z.number().min(0).max(100),
-          right: z.number().min(0).max(100),
-          bottom: z.number().min(0).max(100),
-          left: z.number().min(0).max(100),
-        })
-        .optional(),
-    })
-    .optional(),
+  page: definition.shape.page,
 });
 
 const requestSchema = z
@@ -40,17 +32,38 @@ const requestSchema = z
 
 type Renderer = (t: TemplateDef, data: Record<string, any>) => Promise<Uint8Array>;
 
-export function buildServer(deps: { render?: Renderer; loadTemplate?: (id: string) => Promise<TemplateDef> } = {}) {
+export function buildServer(deps: { store?: TemplateService | PgStore; render?: Renderer; loadTemplate?: (id: string) => Promise<TemplateDef> } = {}) {
   const render = deps.render ?? ((t, d) => renderTemplateToPdf(t, d));
   const loadTemplate =
     deps.loadTemplate ??
     (async (id: string) => JSON.parse(await readFile(new URL(`${id}.template.json`, TEMPLATES_DIR), 'utf8')) as TemplateDef);
 
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test', bodyLimit: 5 * 1024 * 1024 });
+  const localOrigins = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://localhost:5174';
+  app.register(cors, {
+    origin: (process.env.CORS_ORIGINS ?? localOrigins).split(',').map(origin => origin.trim()).filter(Boolean),
+    methods: ['GET', 'POST', 'PUT'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-API-Key'],
+  });
+
+  const pool = !deps.store && process.env.DATABASE_URL ? new Pool({connectionString:process.env.DATABASE_URL}) : undefined;
+  if (pool) app.addHook('onClose', async()=>pool.end());
+  const store = deps.store ?? (pool ? new PgStore(pool) : new TemplateService());
+  const editor = registerEditor(app, store, render);
+  app.setErrorHandler((err, req, reply) => {
+    const e = err as Error & { statusCode?: number };
+    const code = (err as {code?:string}).code;
+    if (e instanceof z.ZodError) return reply.code(400).send({error:e.issues[0].message});
+    if (code === '23505') return reply.code(409).send({error:'That registration, grant or copy already exists'});
+    if (code === '23503') return reply.code(409).send({error:'The selected record is missing or still in use'});
+    const status = e instanceof GotenbergError ? 502 : e instanceof TemplateError ? 400 : e.statusCode ?? 500;
+    if (status >= 500) req.log.error(e);
+    reply.code(status).send({ error: status === 500 ? 'Internal server error' : e.message });
+  });
 
   app.addHook('onRequest', async (req, reply) => {
     const key = process.env.API_KEY;
-    if (key && req.url !== '/health' && req.headers['x-api-key'] !== key) {
+    if (key && !editor.configured && req.routeOptions.url === '/render' && req.headers['x-api-key'] !== key) {
       return reply.code(401).send({ error: 'Unauthorized' });
     }
   });
@@ -59,6 +72,14 @@ export function buildServer(deps: { render?: Renderer; loadTemplate?: (id: strin
 
   // Used by your app (templateId + data) and by the editor's Preview button (inline template + data).
   app.post('/render', async (req, reply) => {
+    if (store instanceof PgStore || editor.configured || process.env.NODE_ENV === 'production') {
+      const appId = editor.service(req);
+      const input = z.object({ templateId: z.string().min(1), companyId: z.string().min(1), data: z.record(z.unknown()) }).strict().safeParse(req.body);
+      if (!input.success) fail(400, 'Expected templateId, companyId and data');
+      const { templateId, companyId, data } = input.data;
+      const def = await store.forRender(templateId, appId, companyId);
+      return reply.type('application/pdf').send(Buffer.from(await render(def, data)));
+    }
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request', details: parsed.error.issues });
     const { templateId, template, data } = parsed.data;

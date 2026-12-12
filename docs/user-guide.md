@@ -1,0 +1,61 @@
+﻿# Use the PDF workspace
+
+## First company setup
+
+Suppose Northside uses CRM and HR. CRM calls the company `17` and HR calls it `804`. You can give each app a different invoice.
+
+1. Open the library as a **Master Admin**, then open **Administration → Companies**. Search for Northside. Select it if it already exists, or register a new company by entering its name.
+2. Select CRM and enter `17`. Select HR and enter `804`. Save. Northside now has one internal PDF company ID and two application links. When adding an application later, keep the existing links selected. A link with assigned copies cannot be removed.
+3. Open **Role mappings**, select **Host authority**, choose CRM, enter the CRM authority key, and choose the matching PDF role. Repeat for HR using HR's own keys. Group Admin, Company Admin, Branch Admin, and User grants operate within the verified company. Master Admin grants global developer access. The built-in developer authority key is `MASTER_ADMIN`.
+4. To make an exception for a person, choose **Individual user**, select application and company, and enter their external user ID and role. This overrides their ordinary host authority mapping for that company. Editing an ordinary role mapping or override takes effect on subsequent API requests.
+5. In the library, create or edit a **source template** and save it. Imported Invoice and Service Breakdown layouts are available as starting points.
+6. Open **Administration → Template assignments**. Select CRM, Northside, **Assign a new copy**, and the source. Name it *Northside service invoice*. Add grants. For example, grant Company Admin **Edit**, and grant Branch Admin **View** with branch ID `east`. You can also grant directly to a user ID. Leave branch empty for a company-wide grant.
+7. Save, return to the library, and open the new copy. Change the branding in its header or footer and save. HR receives its own copy only when assigned one. Later edits to sources and copies are independent.
+8. To change access, select the existing company copy on the assignment screen, edit its grants and save. An ordinary user needs a matching grant to see the copy. A host **backend** renders using the owning application and company. Keep the copy ID with the host's document configuration.
+
+## Design and preview a document
+
+The library supports search by name or ID, shows the revision, and provides **View/Edit** and **View payload**. The latter shows a copyable render request using saved sample data. For a production render choose the company copy.
+
+Choose **Header**, **Body**, or **Footer** above the editing area. Use bold, italic, headings H1–H3, bullet lists, and left/center/right alignment. Place the cursor in a block and open **Spacing** to adjust the gap before or after it. Choose **0 px** to close a gap, or **Template default** to restore the standard spacing. Inside a table this adjusts space around the table.
+
+Use **Variable** and enter a key such as `customer.name`. At render time the server inserts the value from your data. Entering braces as normal body text leaves them as literal text. Adding a chip creates a missing sample field with an empty string. Existing values are preserved. You can edit or remove sample fields. Missing variables render blank.
+
+### Choose a table type
+
+- **Fixed layout:** Use **Table → Insert table**. Add/delete rows or columns, drag column widths, merge selected cells, or split a merged cell. Use a header row for column labels across printed pages.
+- **Repeat one designed row:** Place the cursor in the row and select **Repeat row**. Enter a top-level array key such as `items`. Put chips such as `name` and `qty` in the row. A sample value of `{"items":[{"name":"Seal wire","qty":5},{"name":"Keypad","qty":1}]}` produces two rows. Item fields take precedence over root fields. Use `item.name` for an explicit item field or `this` for an array of strings. Select Repeat row again to remove repetition.
+- **Columns and rows supplied by the host:** Choose **Dynamic table** and enter the top-level key `table`. Paste the following into **Sample data**. Column order comes from the array, and each column key reads that field from its row.
+
+```json
+{
+  "customer": { "name": "Northside" },
+  "table": {
+    "columns": [
+      { "key": "part", "label": "Part name" },
+      { "key": "photo", "label": "Photo", "type": "image" }
+    ],
+    "rows": [
+      { "part": "Keypad", "photo": "https://assets.example.com/keypad.jpg" },
+      { "part": "Seal wire", "photo": null }
+    ]
+  }
+}
+```
+
+Replace the example URL with a reachable image. An image column displays an 80 px thumbnail. A missing image leaves a blank cell. The renderer allows up to 5,000 items per repeat or dynamic table and 50 columns per dynamic table.
+
+### Images and page layout
+
+- Insert a static image with **Image URL** or upload a JPEG, PNG, GIF, or WebP up to 2 MB. Uploaded images become part of the saved layout. For a dynamic image, enter a binding such as `{{photoUrl}}` in the image URL control. This works inside a designed table cell and in a repeating row. Supply a reachable HTTP(S) image or a raster data URI in the business data.
+- Select an image to change its alignment, choose a preset size, or drag the width slider. Preview a PDF to check the printed dimensions.
+- **Page layout** includes portrait/landscape orientation and independent margins in millimetres. Leave space for the header and footer. Choose **Every page**, **Document start only** for the header, or **Document end only** for the footer. A one-time header or footer occupies the respective page margin.
+- Choose page numbers independently: off, a bare number, “Page 1”, “Page No 1”, or “Page 1 of 3”. Set the header/footer position and alignment. Older layouts containing `{page}` and `{total}` can use their existing counters.
+- Enter watermark text to reveal opacity, tilt, font size, and colour controls. Clear the text to remove it.
+
+### Save and hand off to a backend developer
+
+1. Put example business values in **Sample data → JSON**. The editor expects the data object itself. The backend render request wraps this object under `data`.
+2. Click **Preview PDF** to see the draft with sample values. Review page breaks, repeated rows, logos, and margins.
+3. Click **Save template** to persist the layout and sample. If someone saved a newer revision, reopen it and reapply your changes.
+4. In the library, use **View payload → Copy JSON** on the company copy. Give the host developer its template ID and expected field names. The backend replaces sample values with the authorized record's data. [Render API](api.md)

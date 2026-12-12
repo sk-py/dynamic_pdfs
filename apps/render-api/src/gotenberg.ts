@@ -1,6 +1,6 @@
 import type { ResolvedPage } from './htmlDocument';
 
-export type ConvertInput = { body: string; header?: string; footer?: string; page: ResolvedPage };
+export type ConvertInput = { pageNumber?: number; body: string; header?: string; footer?: string; page: ResolvedPage };
 export type GotenbergOptions = { baseUrl?: string; timeoutMs?: number; fetchImpl?: typeof fetch };
 
 export class GotenbergError extends Error {
@@ -21,6 +21,7 @@ export async function convertHtmlToPdf(input: ConvertInput, opts: GotenbergOptio
   if (input.footer) file(input.footer, 'footer.html');
 
   const p = input.page;
+  if (input.pageNumber !== undefined) form.append('nativePageRanges', String(input.pageNumber));
   form.append('paperWidth', String(p.paperWidth));
   form.append('paperHeight', String(p.paperHeight));
   form.append('marginTop', String(p.marginTop));

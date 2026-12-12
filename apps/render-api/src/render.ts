@@ -1,4 +1,6 @@
-import type { TemplateDef } from '@pdf-templates/schema';
+import { PDFDocument } from 'pdf-lib';
+import { load } from 'cheerio';
+import { DEFAULT_WATERMARK, type TemplateDef } from '@pdf-templates/schema';
 import { renderDocToHtml } from './astCompiler';
 import { convertHtmlToPdf, type GotenbergOptions } from './gotenberg';
 import { buildBodyDocument, buildHeaderFooterDocument, resolvePage } from './htmlDocument';
@@ -8,8 +10,65 @@ export async function renderTemplateToPdf(
   data: Record<string, any>,
   opts?: GotenbergOptions,
 ): Promise<Uint8Array> {
-  const body = buildBodyDocument(renderDocToHtml(template.body, data));
-  const header = template.header ? buildHeaderFooterDocument(renderDocToHtml(template.header, data)) : undefined;
-  const footer = template.footer ? buildHeaderFooterDocument(renderDocToHtml(template.footer, data)) : undefined;
-  return convertHtmlToPdf({ body, header, footer, page: resolvePage(template.page) }, opts);
+  const page = template.page ?? {};
+  // Chromium resolves counters only in the repeating margin documents.
+  const inlineCounters = (html: string) => html.replace(/(?:Page(?: No\.?)?\s*)?\{page\}(?:\s*(?:of|\/)\s*\{total\})?|\{total\}/gi, '');
+  const section = (doc?: TemplateDef['header']) => {
+    if (!doc) return '';
+    const html = renderDocToHtml(doc, data);
+    if (!page.numbering) return html;
+    // Explicit numbering replaces legacy inline counters, including their usual labels.
+    const $ = load(html, null, false);
+    $('*').contents().each((_, node) => {
+      if (node.type === 'text') node.data = inlineCounters(node.data);
+    });
+    return $.html();
+  };
+  const headerHtml = section(template.header);
+  const footerHtml = section(template.footer);
+  let content = renderDocToHtml(template.body, data);
+  if (page.watermark?.trim()) {
+    const $ = load('<div class="watermark"></div>', null, false);
+    const style = { ...DEFAULT_WATERMARK, ...page.watermarkStyle };
+    $('.watermark').text(page.watermark).css({
+      opacity: String(style.opacity / 100), color: style.color, 'font-size': style.size + 'px',
+      transform: 'translate(-50%,-50%) rotate(' + style.tilt + 'deg)'
+    });
+    content += $.html();
+  }
+  let number = '';
+  if (page.numbering && page.numbering !== 'off') {
+    const formats = { number: '{page}', page: 'Page {page}', pageNo: 'Page No {page}', total: 'Page {page} of {total}' };
+    number = '<div style="text-align:' + (page.numberAlign ?? 'center') + '">' + formats[page.numbering] + '</div>';
+  }
+  const body = buildBodyDocument(content);
+  const dimensions = resolvePage(page);
+  const print = (showHeader: boolean, showFooter: boolean, pageNumber?: number) => {
+    const header = (showHeader ? headerHtml : '') + (page.numberPosition === 'header' ? number : '');
+    const footer = (showFooter ? footerHtml : '') + (page.numberPosition !== 'header' ? number : '');
+    return convertHtmlToPdf({
+      body, pageNumber, page: dimensions,
+      header: header || footer ? buildHeaderFooterDocument(header, page.marginsMm) : undefined,
+      footer: header || footer ? buildHeaderFooterDocument(footer, page.marginsMm) : undefined
+    }, opts);
+  };
+  const firstOnly = !!headerHtml && page.repeatHeader === false;
+  const lastOnly = !!footerHtml && page.repeatFooter === false;
+  const base = await print(!firstOnly, !lastOnly);
+  if (!firstOnly && !lastOnly) return base;
+
+  // Reprint only the affected pages with the same body, margins and native counters.
+  const document = await PDFDocument.load(base);
+  const count = document.getPageCount();
+  if (count === 1) return print(true, true);
+  const edges = [firstOnly ? 1 : 0, lastOnly ? count : 0].filter(Boolean);
+  for (const pageNumber of edges) {
+    const bytes = await print(!firstOnly || pageNumber === 1, !lastOnly || pageNumber === count, pageNumber);
+    const source = await PDFDocument.load(bytes);
+    if (source.getPageCount() !== 1) throw new Error('Expected one page from the PDF renderer');
+    const [replacement] = await document.copyPages(source, [0]);
+    document.removePage(pageNumber - 1);
+    document.insertPage(pageNumber - 1, replacement);
+  }
+  return document.save();
 }

@@ -80,6 +80,17 @@ describe('matrix table', () => {
   const matrixDoc = (attrs: any = {}) => doc({ type: 'dynamicMatrixTable', attrs: { dataKey: 'm', ...attrs } });
   const data = { m: { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [{ a: 1, b: null }] } };
 
+  it('renders images only in image columns and leaves unsupported or missing sources blank', () => {
+    const src = 'https://assets.example.com/part.png';
+    const html = renderDocToHtml(matrixDoc(), {m: {
+      columns: [{key:'photo',label:'Photo',type:'image'},{key:'name',label:'Part'}],
+      rows: [{photo:src,name:src},{photo:'file:///image.png'},{}]
+    }});
+    expect(html.match(/<img /g)).toHaveLength(1);
+    expect(html).toContain('src="' + src + '"');
+    expect(html).toContain('<p>' + src + '</p>');
+    expect(html).not.toContain('file:///');
+  });
   it('builds header + body from API columns and rows', () => {
     const html = renderDocToHtml(matrixDoc({ headerBg: '#eee', fontSize: '9px' }), data);
     expect(html).toContain('<th style="background-color: #eee; font-size: 9px;"><p>A</p></th>');

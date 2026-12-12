@@ -1,0 +1,42 @@
+# Deploy documents.actifyzone.com
+
+GitHub Actions builds and tests two Linux x86-64 images. The VM downloads a small release archive and pulls the images. PostgreSQL runs on your existing VM. Its data survives container replacement. Docker Compose creates a dedicated bridge network for Nginx, Fastify and Gotenberg. Only the web container publishes a port, on loopback.
+
+## Publish a version
+
+Commit the application and deployment files together, push your branch, and tag the commit you intend to release. For example, push a fresh tag with `git tag v1.0.0` and `git push origin v1.0.0`. GitHub Actions needs permission to publish packages and create releases. It runs tests, builds both images, migrates a test database, and checks a real PDF through Nginx before publishing to GHCR. Use a new tag for each release.
+
+## Prepare the VM once
+
+1. Install Docker Engine with the Compose v2 plugin, Nginx, and the GitHub CLI (`gh`). Point the DNS record for `documents.actifyzone.com` to the VM and provision its HTTPS certificate.
+2. Create a dedicated PostgreSQL login and database using the [setup instructions](setup.md). Configure PostgreSQL to accept the app login from the Docker bridge subnet on a host interface reachable by the containers. The supplied URL uses `host.docker.internal`, mapped to Docker's host gateway. Check the network subnet with `docker network inspect pdf-documents_default` after Compose creates it. Restrict database access to the required network and login.
+3. Give the deploy account a working directory such as `/opt/pdf-documents`. For a private repo, authenticate `gh` for read access and use `docker login ghcr.io` with a credential that can read the two packages.
+4. In that directory download the published archive. Substitute your released tag throughout.
+
+```sh
+export PDF_VERSION=v1.0.0
+gh release download "$PDF_VERSION" --repo sk-py/dynamic_pdfs --pattern pdf-deploy.tar.gz --clobber
+tar -xzf pdf-deploy.tar.gz
+install -m 600 .env.example .env
+```
+
+Edit `.env`. Set the database password (URL-encoded), a distinct secret for each enabled host, and `HOST_ORIGINS` to the actual CRM, HR or e-commerce **frontend origins**. Use comma-separated lowercase HTTPS origins without spaces, paths or trailing slashes. The web container uses the list for iframe messages and the framing policy at startup. Set `CRM_VALIDATE_TOKEN_URL` only if using the temporary CRM adapter. If the browser calls that adapter across origins, also set `CORS_ORIGINS` to the calling frontend origins. Java integrations use server-side service keys.
+
+## Start the release
+
+```sh
+sh deploy.sh "$PDF_VERSION"
+docker compose -f compose.prod.yml run --rm migrate node scripts/import-templates.mjs
+```
+
+The script pulls images, applies migrations, starts the services and checks the API through Nginx. A failed migration stops the script. The separate import loads the initial source templates on a fresh installation. For existing JSON data, mount the file read-only at `/workspace/apps/render-api/db.json` on the import command using `run --rm -v /absolute/path/db.json:/workspace/apps/render-api/db.json:ro migrate node scripts/import-templates.mjs`.
+
+Install the included `documents.nginx.conf` in the host's enabled Nginx configuration. Adjust the certificate paths if your VM uses another certificate provider. Run `sudo nginx -t && sudo systemctl reload nginx`. The host forwards HTTPS to `127.0.0.1:8080`. The container serves `/embed` and forwards `/api/` to Fastify. Allow this domain in the host frontend's iframe policy.
+
+Check `https://documents.actifyzone.com/api/health` for `{"ok":true}`, then launch the editor from an allowed application and preview an assigned template. The public Java endpoints are `https://documents.actifyzone.com/api/v1/editor/launches` and `https://documents.actifyzone.com/api/render`.
+
+## Upgrade
+
+Back up PostgreSQL before applying schema changes. Download and extract the new tagged archive in the same directory, keep your existing `.env`, and run `sh deploy.sh "$PDF_VERSION"` with the new version. No source checkout or Node installation is required. Keep one API replica because sessions are held in memory. Users with an open editor may need to reopen it after an upgrade.
+
+For diagnostics, export the deployed `PDF_VERSION` and run `docker compose -f compose.prod.yml ps` or `docker compose -f compose.prod.yml logs --tail 100`. To roll back application containers, use the previous release bundle and tag only when its code supports the current schema. Restore the matching database backup if the schema change is incompatible.

@@ -1,63 +1,37 @@
-# PDF template builder (spike)
+﻿# PDF template editor
 
-Word-like template editor (Tiptap) -> JSON stored in your DB -> server fills it with API data
--> Gotenberg (headless Chromium) -> PDF. Everything is open source (MIT / Apache-2.0 / MIT-licensed Gotenberg).
+Embed one template editor in CRM, HR, and Ecommerce. A master admin designs a source template and assigns an independent copy to a company in a particular application. That company's users can customize the copy according to their permissions. The host backend sends the copy ID and business data to generate a PDF.
 
-```
-packages/schema        shared Tiptap nodes + whitelists (ONE schema for editor and server)
-apps/render-api        Fastify: POST /render, JSON walker, Gotenberg client, tests
-apps/editor            Vite + React + Tiptap, with a server-rendered "Preview PDF" button
-docker-compose.yml     Gotenberg with SSRF / JS hardening flags
-```
+| Part | Responsibility |
+| --- | --- |
+| `apps/editor` | React editor, template library, admin screens, and server-rendered preview |
+| `apps/render-api` | Fastify API for identity, access checks, template storage, and PDF generation |
+| `packages/schema` | Shared Tiptap document format used by both the editor and the renderer |
+| PostgreSQL and Gotenberg | PostgreSQL stores layouts and assignments. Gotenberg prints the filled HTML as a PDF. Docker Compose starts Gotenberg. |
 
-## Run it
-Node >= 20 and Docker.
+## Run locally
 
-```bash
-npm install
-npm run gotenberg      # starts Gotenberg on 127.0.0.1:3000
-npm run dev:api        # render API on :4000
-npm run dev:editor     # editor on :5173  (proxies /api -> :4000)
-npm test               # 43 tests, no Docker needed
-npm run smoke          # needs Gotenberg: writes PDFs to apps/render-api/out/
-```
+Use Node 24, npm, PostgreSQL, and Docker with a running engine. From the repository root:
 
-Open http://localhost:5173, press **Preview PDF**.
+1. Run `npm ci`. Create a PostgreSQL database and set `DATABASE_URL` in `apps/render-api/.env`.
+2. Run `npm run db:migrate -w apps/render-api` and then `npm run db:import -w apps/render-api` to load the initial templates.
+3. Run `npm run gotenberg`. In separate terminals run `npm run dev:local-api` and `npm run dev:editor`.
+4. Open **http://localhost:5173**, paste the launch code printed by the API, and open **Administration**. Register a company, map its host authority to a role, and assign a template copy.
+5. In the library, open the copy, edit it, preview it, and save. **View payload** gives you the request body for `POST /render`.
 
-## Using it from your existing app
-```
-POST /render   { "templateId": "invoice", "data": { ... } }      -> application/pdf
-POST /render   { "template": { body, header?, footer?, page? }, "data": { ... } }   (what the editor preview uses)
-```
-Set `API_KEY` to require an `x-api-key` header. Today stored templates are files in `apps/render-api/templates/<id>.template.json`;
-replace `loadTemplate` in `server.ts` with a DB lookup. Keep Gotenberg on a private network, never public.
+## Integrate an existing application
 
-## How templates work
-- `{{key}}` chips (dotted keys like `customer.name`) are replaced by text. Values are escaped by Tiptap's serializer.
-- **Repeat row**: put the cursor in a table row, click *Repeat row*, give it a data key (e.g. `items`). Inside it, `{{name}}`
-  reads from each item (`{{this}}` for arrays of strings, `{{item.x}}` to be explicit). Root fields stay reachable unless an item field has the same name.
-- **Dynamic table** block: columns AND rows from `data[key] = { columns: [{key,label}], rows: [{...}] }`.
-- Header/footer: `{{key}}`, `{page}`, `{total}`.
-- The server never templates strings. It walks the JSON, so text like `{{{x}}}` typed into a document stays literal text.
+The host needs a backend that verifies its signed-in user, a company ID and authority key from that backend, a server-side PDF service key, and a page that can display an iframe. Include user or branch IDs when using individual or branch-specific grants.
 
-## What is verified vs NOT verified
-Verified (automated): JSON walker edge cases (empty/null values, empty arrays, primitive arrays, nested tables, injection,
-CSS/key whitelists, caps), schema-validity of expanded output, header-row hoisting to `<thead>`, the exact multipart request over real HTTP,
-API status codes, type-check of both apps, production build of the editor.
+The host backend requests a launch code. Its frontend opens the returned editor URL and passes the code when the iframe signals it is ready. To download a PDF, the backend calls `POST /render` with its service key, the **host company ID**, the **company copy ID**, and the record data. Built-in application IDs are `crm`, `hr`, and `ecom`. [Integration walkthrough](docs/integration.md)
 
-**NOT verified (needs your machine):**
-1. A real Gotenberg render. Run `npm run smoke` first and look at the PDFs in `apps/render-api/out/`:
-   repeated table header across the 300-row pages, "Page X of Y", 12 landscape columns, 20 concurrent renders.
-2. The editor UI in a browser (it builds and type-checks; I did not click through it).
-3. The `--chromium-allow-list=^file:///tmp/.*` line. If renders fail with 403, start here. Also check whether `data:` image URLs are
-   blocked by the allow-list; if images fail, host them on the allow-listed domain.
-4. Fonts: the CSS uses Noto/DejaVu/Liberation/Arial. Check your actual languages (e.g. Devanagari) render correctly; bake brand fonts into a custom Gotenberg image.
-5. Editor <-> PDF fidelity of column widths set by dragging. Both apps share one schema, but the PDF has not been compared visually.
-6. Pin the Gotenberg image to an exact tag >= 8.32.0 (check Docker Hub). The compose file uses the floating `8` tag.
+## Deploy
 
-## Next steps once the smoke test looks right
-1. Move `apps/editor` code into your React app as a route; point `/api` at your backend, which calls render-api.
-2. Replace the file-based template store with your DB (name, tenant, version, body/header/footer JSON, page settings).
-3. Optional: swap in `tiptap-table-plus` / `tiptap-pagination-plus` for on-screen pages. They ship extensionless ESM imports, so they work in a bundler but not in plain Node.
-   Only the editor should use them; the server keeps the official table extensions. Keep the server-rendered preview as the source of truth.
-4. Add tenant auth, per-tenant rate limits, and a render queue if you need bulk generation.
+Push a version tag to build and publish the editor and API images. On the Linux VM, download the release archive, configure the database and host origins, and run `sh deploy.sh v1.0.0` with your release tag. The VM's Nginx serves HTTPS for `documents.actifyzone.com`. [Production deployment guide](docs/production.md)
+
+## Guides
+
+- [Use the library, company administration, and editor](docs/user-guide.md)
+- [Integrate a host frontend and backend](docs/integration.md)
+- [API reference with request and response examples](docs/api.md)
+- [Set up, deploy, test, and troubleshoot](docs/setup.md)

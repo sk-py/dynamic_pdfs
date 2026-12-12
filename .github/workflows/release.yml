@@ -1,0 +1,67 @@
+name: Publish PDF deployment
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: pdf_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      PDF_VERSION: ${{ github.ref_name }}
+      HOST_ORIGINS: https://integration.example.com
+      DATABASE_URL: postgresql://postgres:ci-only@host.docker.internal:5432/pdf_test
+      PDF_TEST_DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/pdf_test
+      CRM_SERVICE_KEY: ci-only-service-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test
+        env:
+          DATABASE_URL: ''
+          CRM_SERVICE_KEY: ''
+      - name: Set image names
+        run: echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Build release images
+        run: |
+          docker build -f apps/render-api/Dockerfile -t "$IMAGE_PREFIX/api:$PDF_VERSION" .
+          docker build -f apps/editor/Dockerfile -t "$IMAGE_PREFIX/web:$PDF_VERSION" .
+      - name: Exercise the release behind Nginx
+        run: |
+          docker compose -f compose.prod.yml run --rm migrate
+          docker compose -f compose.prod.yml run --rm migrate node scripts/import-templates.mjs
+          docker compose -f compose.prod.yml up -d --wait --wait-timeout 180
+          node deploy/check-release.mjs
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose -f compose.prod.yml logs --tail 80
+      - name: Publish tested images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_PREFIX/api:$PDF_VERSION"
+          docker push "$IMAGE_PREFIX/web:$PDF_VERSION"
+      - name: Publish VM deployment files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tar -czf pdf-deploy.tar.gz compose.prod.yml -C deploy .env.example deploy.sh documents.nginx.conf
+          gh release create "$PDF_VERSION" pdf-deploy.tar.gz --verify-tag --generate-notes

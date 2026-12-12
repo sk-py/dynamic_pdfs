@@ -1,3 +1,4 @@
+import { BlockSpacing } from './spacing';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Image } from '@tiptap/extension-image';
 import { Table } from '@tiptap/extension-table';
@@ -14,6 +15,7 @@ import { TextAlign } from '@tiptap/extension-text-align';
 export function createExtensions(opts: { resizableTables?: boolean } = {}) {
   return [
     StarterKit,
+    BlockSpacing,
     withImageLayout(Image),
     Table.configure({ resizable: !!opts.resizableTables }),
     withRepeatKey(TableRow),
