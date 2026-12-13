@@ -61,6 +61,13 @@ export class TemplateService {
     return this.transaction(rows => rows.find(r => r.id === id && r.assignments.some(a =>
       a.appId === appId && a.companyId === companyId))?.template ?? fail(404, 'Template not found'));
   }
+  remove(id:string) {
+    return this.transaction(rows => {
+      const index = rows.findIndex(row => row.id === id);
+      if (index === -1) fail(404,'Template not found');
+      rows.splice(index,1);
+    }, true);
+  }
   save(p: Principal, draft: Draft, id?: string, revision?: number, assignments?: Assignment[]) {
     return this.transaction(rows => {
       if (assignments && p.role !== 'master_admin') fail(403, 'Master admin required');

@@ -52,7 +52,7 @@ export function buildServer(deps: { store?: TemplateService | PgStore; render?: 
       if (corsOrigins.includes(origin)) return true;
       return store instanceof PgStore && (await store.frameOrigins()).includes(origin);
     },
-    methods: ['GET', 'POST', 'PUT'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'X-API-Key'],
   });
   const editor = registerEditor(app, store, render);

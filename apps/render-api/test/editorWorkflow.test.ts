@@ -61,6 +61,11 @@ it('launches once, scopes access, persists a rich template and renders its saved
     expect(pdf.rawPayload.subarray(0,4).toString()).toBe('%PDF');
     expect((await print('18')).statusCode).toBe(404);
     expect(render).toHaveBeenCalledWith(entry.template,{jobNo:'42'});
+    const remove = (auth:typeof admin) => app.inject({method:'DELETE',url:'/v1/templates/'+id,headers:auth});
+    expect((await remove(user)).statusCode).toBe(403);
+    expect((await remove(admin)).statusCode).toBe(204);
+    expect((await print('17')).statusCode).toBe(404);
+    expect((await remove(admin)).statusCode).toBe(404);
   } finally {
     await app.close();
     vi.unstubAllEnvs();

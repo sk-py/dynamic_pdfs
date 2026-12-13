@@ -11,6 +11,9 @@ export function App() {
   type Row = { appId?:string;companyId?:string;canEdit?:boolean; id:string; name:string; revision:number; payloadPath:string };
   const [rows, setRows] = useState<Row[]>();
   const [selected, setSelected] = useState<Row>();
+  const [confirmDelete, setConfirmDelete] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
+  const [listVersion, setListVersion] = useState(0);
   const [query, setQuery] = useState('');
   const filtered = rows?.filter(row => (row.name + ' ' + row.id).toLowerCase().includes(query.trim().toLowerCase()));
   const [error, setError] = useState('');
@@ -40,7 +43,19 @@ export function App() {
     request('/v1/templates', session.token).then(r => r.json()).then(data => { if (active) setRows(data); })
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
-  }, [session, entry, admin]);
+  }, [session, entry, admin, listVersion]);
+  async function remove(row:Row) {
+    if (!session || deleting) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await request('/v1/templates/' + encodeURIComponent(row.id), session.token, 'DELETE');
+      setRows(undefined);
+      setConfirmDelete(undefined);
+      setListVersion(v=>v+1);
+    } catch (e) { setError((e as Error).message); }
+    finally { setDeleting(false); }
+  }
   async function open(id: string) {
     try { setError(''); setEntry(await (await request('/v1/templates/' + id, session!.token)).json()); }
     catch (e) { setError((e as Error).message); }
@@ -60,7 +75,15 @@ export function App() {
         <div className="template-info"><button className="template-name" onClick={() => open(row.id)}>{row.name}</button>
           <code>{row.id}</code>{session.companyWorkspace && <small>{row.appId ? row.appId.toUpperCase()+' ? '+row.companyId : 'Source template'}</small>}</div><small>Rev. {row.revision}</small>
         <div className="row-actions"><button onClick={() => setSelected(row)}>View payload</button>
-          <button onClick={() => open(row.id)}>{row.canEdit===false?'View':'Edit'}</button></div>
+          <button onClick={() => open(row.id)}>{row.canEdit===false?'View':'Edit'}</button>
+          {session.role==='master_admin' && <button disabled={deleting} onClick={()=>setConfirmDelete(row.id)}>Delete</button>}</div>
+        {session.role==='master_admin' && confirmDelete===row.id && <div className="delete-confirmation">
+          <p>Permanently delete <strong>{row.name}</strong>? {session.companyWorkspace && !row.appId
+            ? 'This also deletes every assigned company copy, including its customizations and access grants.'
+            : 'This removes the template and its assignments.'}</p>
+          <div className="row-actions"><button disabled={deleting} onClick={()=>setConfirmDelete(undefined)}>Cancel</button>
+            <button className="primary" disabled={deleting} onClick={()=>void remove(row)}>Confirm deletion</button></div>
+        </div>}
       </article>) : <p>{!rows ? 'Loading templates...' : rows.length ? 'No matching templates.' : 'No templates assigned yet.'}</p>}</div>
       {selected && <PayloadDialog name={selected.name} path={selected.payloadPath} token={session.token} close={() => setSelected(undefined)}/>}
     </> : embedded ? <p>Connecting to your application…</p> : <form onSubmit={e => {e.preventDefault(); void connect(code.trim());}}>

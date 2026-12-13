@@ -16,7 +16,7 @@ it.runIf(process.env.PDF_TEST_DATABASE_URL)('isolates company copies and applies
   const render = vi.fn(async (template:TemplateDef,data:Record<string,unknown>)=>
     process.env.LIVE_PDF_TEST === '1' ? renderTemplateToPdf(template,data) : new Uint8Array([37,80,68,70]));
   const app = buildServer({store:db,render});
-  const send = async (method:'GET'|'POST'|'PUT',url:string,token:string,payload?:object) =>
+  const send = async (method:'GET'|'POST'|'PUT'|'DELETE',url:string,token:string,payload?:object) =>
     app.inject({method,url,headers:{authorization:'Bearer '+token},payload});
   async function login(authorityId:string,userId?:string,branchId?:string,companyId='17') {
     const l = await send('POST','/v1/editor/launches','test_crm',{companyId,authorityId,userId,branchId});
@@ -79,6 +79,22 @@ it.runIf(process.env.PDF_TEST_DATABASE_URL)('isolates company copies and applies
     expect((await send('POST','/render','test_ecom',payload)).statusCode).toBe(404);
     expect((await send('POST','/render','test_crm',{...payload,companyId:'18'})).statusCode).toBe(404);
     expect((await send('POST','/v1/editor/launches','test_crm',{companyId:'absent',authorityId:'4'})).statusCode).toBe(403);
+    const cascade = createRequire(import.meta.url)('../migrations/1797206400000_cascade-template-copies.cjs');
+    await cascade.up({sql:(sql:string)=>pool.query(sql)});
+    const remove = (id:string, token=admin) => send('DELETE','/v1/templates/'+id,token);
+    expect((await remove(copy.id,viewer)).statusCode).toBe(403);
+    const extra = await post('/v1/admin/copies',{sourceId:source.id,linkId,name:'Disposable copy',grants:[grant]});
+    expect((await remove(extra.id)).statusCode).toBe(204);
+    expect((await send('GET',path,admin)).statusCode).toBe(200);
+    const unrelated = await post('/v1/templates',{...draft,name:'Separate source'});
+    expect((await remove(source.id)).statusCode).toBe(204);
+    for (const id of [source.id,copy.id,other.id,extra.id]) {
+      expect((await send('GET','/v1/templates/'+id,admin)).statusCode).toBe(404);
+    }
+    expect((await pool.query('SELECT template_id FROM template_grants')).rows).toEqual([]);
+    expect((await send('POST','/render','test_crm',payload)).statusCode).toBe(404);
+    expect((await remove(source.id)).statusCode).toBe(404);
+    expect((await send('GET','/v1/templates/'+unrelated.id,admin)).statusCode).toBe(200);
   } finally {
     await app.close();
     await pool.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');

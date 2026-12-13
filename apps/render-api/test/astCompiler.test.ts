@@ -91,6 +91,15 @@ describe('matrix table', () => {
     expect(html).toContain('<p>' + src + '</p>');
     expect(html).not.toContain('file:///');
   });
+  it.each([[undefined, 80], [620, 620], [999, 680], [-5, 1], ['100%', 80]])(
+    'sets the image column width %s to %s px', (imageWidth, expected) => {
+      const html = renderDocToHtml(matrixDoc(), {m: {
+        columns: [{key:'scan', label:'Scan', type:'image', imageWidth}],
+        rows: [{scan:'https://assets.example.com/scan.jpg'}]
+      }});
+      expect(html).toContain('width="' + expected + '"');
+    }
+  );
   it('builds header + body from API columns and rows', () => {
     const html = renderDocToHtml(matrixDoc({ headerBg: '#eee', fontSize: '9px' }), data);
     expect(html).toContain('<th style="background-color: #eee; font-size: 9px;"><p>A</p></th>');

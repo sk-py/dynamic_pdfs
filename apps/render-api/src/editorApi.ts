@@ -151,6 +151,11 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
   };
   app.post(base, async req => save(req));
   app.put<{Params:{id:string}}>(base + '/:id', async req => save(req, req.params.id));
+  app.delete<{Params:{id:string}}>(base + '/:id', async (req,reply) => {
+    if ((await principal(req)).role !== 'master_admin') fail(403,'Master admin required to delete templates');
+    await store.remove(req.params.id);
+    return reply.code(204).send();
+  });
   app.post('/v1/editor/preview', async (req, reply) => {
     await principal(req);
     const value = parse(z.object({ template: definition, data: z.record(z.unknown()) }), req.body);

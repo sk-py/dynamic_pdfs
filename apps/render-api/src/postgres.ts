@@ -56,6 +56,10 @@ export class PgStore {
     if (!(await this.get(p,id)).canEdit) fail(403,'Edit permission required');
     return fail(409,'Reopen the latest revision before saving');
   }
+  async remove(id:string) {
+    const result = await this.pool.query('DELETE FROM templates WHERE id=$1',[id]);
+    if (!result.rowCount) fail(404,'Template not found');
+  }
   async frameOrigins():Promise<string[]> {
     const result = await this.pool.query<{id:string;origins:string[]|null}>('SELECT id,origins FROM applications ORDER BY id');
     return [...new Set(result.rows.flatMap(app=>app.origins ?? (app.id==='crm' ? legacyOrigins() : [])))];

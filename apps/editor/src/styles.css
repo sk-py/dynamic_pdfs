@@ -81,6 +81,7 @@ button.primary,button.primary:hover:not(:disabled) { background:#181818; color:w
 .list-panel > p { padding:18px; }
 .template-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:24px; padding:18px 20px; }
 .template-row + .template-row { border-top:1px solid #e8e8e8; }
+.delete-confirmation { grid-column:1/-1; border-top:1px solid #ddd; }
 .template-info { display:grid; justify-items:start; gap:4px; }
 .template-info code { overflow-wrap:anywhere; }
 .template-name { border:0; padding:0; font-weight:600; font-size:16px; text-align:left; }

@@ -21,6 +21,8 @@ Suppose Northside uses CRM and HR. CRM calls the company `17` and HR calls it `8
 
 ## Design and preview a document
 
+Master admins can select **Delete** in the template library. Review the template name and confirm. Deleting a source permanently removes its assigned copies across applications and companies, including customized layouts and access grants. To remove one assignment, delete the company copy itself.
+
 The library supports search by name or ID, shows the revision, and provides **View/Edit** and **View payload**. The latter shows a copyable render request using saved sample data. For a production render choose the company copy.
 
 Choose **Header**, **Body**, or **Footer** above the editing area. Use bold, italic, headings H1–H3, bullet lists, and left/center/right alignment. Place the cursor in a block and open **Spacing** to adjust the gap before or after it. Choose **0 px** to close a gap, or **Template default** to restore the standard spacing. Inside a table this adjusts space around the table.
@@ -49,7 +51,9 @@ Use **Variable** and enter a key such as `customer.name`. At render time the ser
 }
 ```
 
-Replace the example URL with a reachable image. An image column displays an 80 px thumbnail. A missing image leaves a blank cell. The renderer allows up to 5,000 items per repeat or dynamic table and 50 columns per dynamic table.
+Replace the example URL with an image reachable from Gotenberg. An image column defaults to 80 px. Set `imageWidth` on its column definition for larger photos or a document scan (1–680 px). A missing image leaves a blank cell. The renderer allows up to 5,000 items per repeat or dynamic table and 50 columns per dynamic table.
+
+The [DU Breakdown create payload](examples/du-breakdown.create.json) demonstrates a report with request-defined columns, rows and image URLs. Post the file to `/api/v1/templates` using a master-admin editor session, then assign a company copy. For `/api/render`, send the company copy ID, host company ID and the contents of `sample` as `data`. Send extra photo-only rows when a finding has multiple pictures. Use an empty cell for a missing photo, and omit a table's data key to omit the whole table.
 
 ### Images and page layout
 

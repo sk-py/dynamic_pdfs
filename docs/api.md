@@ -55,6 +55,7 @@ Success is HTTP 200 with raw PDF bytes and `Content-Type: application/pdf`. On f
 | GET /v1/templates/:id/payload | Editor session with access | Example render body containing `templateId`, `companyId`, and saved sample `data`. |
 | POST /v1/templates | Master admin in company workspace; example below | Creates a source and returns `id` and `revision`. |
 | PUT /v1/templates/:id | Same fields as create, plus current `revision` | Saves edits and returns `id` and the new revision. Requires edit access. |
+| DELETE /v1/templates/:id | Master-admin editor session, empty body | Returns HTTP 204. Deleting a source also deletes its company copies and their grants. Deleting a copy removes that copy and its grants. |
 | POST /v1/editor/preview | `{"template":{...},"data":{...}}` with an editor session | Draft PDF bytes. Saving is a separate action. |
 | GET /health | No body | `{"ok":true}` |
 

@@ -55,10 +55,13 @@ const textNode = (text: string): JSONNode[] => (text.length > 0 ? [{ type: 'text
 
 const imageSourcePattern = /^(https?:\/\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i;
 
-function matrixCell(value: unknown, imageColumn: boolean): JSONNode {
-  if (!imageColumn) return { type: 'paragraph', content: textNode(value == null ? '' : String(value)) };
+type MatrixColumn = { key: string; label: string; type?: string; imageWidth?: number };
+
+function matrixCell(value: unknown, column: MatrixColumn): JSONNode {
+  if (column?.type !== 'image') return { type: 'paragraph', content: textNode(value == null ? '' : String(value)) };
   if (typeof value === 'string' && imageSourcePattern.test(value)) {
-    return { type: 'image', attrs: { src: value, width: 80 } };
+    const width = column.imageWidth;
+    return { type: 'image', attrs: { src: value, width: typeof width === 'number' && Number.isFinite(width) ? Math.max(1, Math.min(680, Math.round(width))) : 80 } };
   }
   return { type: 'paragraph' };
 }
@@ -71,7 +74,7 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
   const fontSize = SAFE_FONT_SIZE_REGEX.test(node.attrs?.fontSize) ? node.attrs!.fontSize : '12px';
 
   const matrix = root[dataKey];
-  const columns: Array<{ key: string; label: string; type?: string }> =
+  const columns: MatrixColumn[] =
     isPlainObject(matrix) && Array.isArray(matrix.columns) ? matrix.columns : [];
   const rows: unknown[] = isPlainObject(matrix) && Array.isArray(matrix.rows) ? matrix.rows : [];
 
@@ -95,7 +98,7 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
       return {
         type: 'tableCell',
         attrs: { style: `font-size: ${fontSize};` },
-        content: [matrixCell(raw, col?.type === 'image')],
+        content: [matrixCell(raw, col)],
       };
     }),
   }));
