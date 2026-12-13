@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { GAP_CSS, DEFAULT_MARGINS_MM, type PageSettings } from '@pdf-templates/schema';
+import { GAP_CSS, TABLE_BORDER_CSS, DEFAULT_MARGINS_MM, type PageSettings } from '@pdf-templates/schema';
 
 const PAGE_SIZES_IN = { A4: { w: 8.27, h: 11.69 }, Letter: { w: 8.5, h: 11 } } as const;
 
@@ -78,6 +78,7 @@ export function buildBodyDocument(innerHtml: string): string {
   th,td{border:1px solid #9ca3af;padding:2px 4px;text-align:left;vertical-align:top;line-height:1.2}
   th{background:#f1f5f9}
   ${sectionTableStyles(':is(header,footer)')}
+  ${TABLE_BORDER_CSS}
   thead{display:table-header-group}
   tr{break-inside:avoid}
   img{max-width:100%;height:auto}
@@ -91,6 +92,7 @@ export function buildHeaderFooterDocument(innerHtml: string, margins = DEFAULT_M
   body{font-family:${FONT_STACK};font-size:9px;color:#444;width:100%;padding:0 ${margins.right}mm 0 ${margins.left}mm;box-sizing:border-box}
   p{margin:0;white-space:pre-wrap}
   ${sectionTableStyles('body')}
+  ${TABLE_BORDER_CSS}
   img{display:block;max-width:160px;height:auto}
   img[width]{max-width:100%}
   table td:nth-child(2) p:first-child{font-size:16px;font-weight:700;color:#111}

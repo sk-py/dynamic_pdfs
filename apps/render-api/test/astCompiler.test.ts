@@ -11,6 +11,14 @@ const repeatTable = (key: string, ...cells: any[]) =>
   ({ type: 'table', content: [{ type: 'tableRow', attrs: { repeatKey: key }, content: cells }] });
 
 describe('variables', () => {
+  it('renders styled and linked variable text', () => {
+    const html = renderDocToHtml(doc(P(chip('name', [
+      {type:'textStyle',attrs:{fontFamily:'serif',fontSize:'18px',color:'#804010'}},
+      {type:'highlight',attrs:{color:'#ffff00'}}, {type:'underline'},
+      {type:'link',attrs:{href:'https://example.com'}}
+    ]))), {name:'Acme'});
+    for (const value of ['font-family: serif','font-size: 18px','color:', '<mark','<u>','href="https://example.com"','Acme']) expect(html).toContain(value);
+  });
   it('substitutes values and keeps marks', () => {
     const html = renderDocToHtml(doc(P(chip('name', [{ type: 'bold' }]))), { name: 'Acme' });
     expect(html).toBe('<p><strong>Acme</strong></p>');
@@ -43,6 +51,14 @@ describe('variables', () => {
 });
 
 describe('repeat rows', () => {
+  it('resolves document and per-row image URLs while keeping their selected widths', () => {
+    const image = (key:string,width:number) => ({type:'image',attrs:{src:'{{'+key+'}}',width}});
+    const html = renderDocToHtml(doc(image('company.logo',240),repeatTable('items',cell(image('item.photo',90)))),{
+      company:{logo:'https://assets.example/logo.png'},items:[{photo:'https://assets.example/part.png'},{}]
+    });
+    expect(html.match(/<img /g)).toHaveLength(2);
+    for (const value of ['https://assets.example/logo.png','https://assets.example/part.png','width="240"','width="90"']) expect(html).toContain(value);
+  });
   it('clones one row per item', () => {
     const html = renderDocToHtml(doc(repeatTable('items', cell(P(chip('n'))))), { items: [{ n: 'x' }, { n: 'y' }] });
     expect(html).toContain('<td><p>x</p></td>');
@@ -80,6 +96,15 @@ describe('matrix table', () => {
   const matrixDoc = (attrs: any = {}) => doc({ type: 'dynamicMatrixTable', attrs: { dataKey: 'm', ...attrs } });
   const data = { m: { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [{ a: 1, b: null }] } };
 
+  it('keeps borderless data rows when headings are disabled', () => {
+    const template = matrixDoc({withHeader:false,borders:'hidden'});
+    const html = renderDocToHtml(template,data);
+    expect(html).toContain('data-borders="hidden"');
+    expect(html).not.toContain('<th');
+    expect(html).toContain('<p>1</p>');
+    expect(renderDocToHtml(template,{m:{...data.m,rows:[]}})).toBe('<p></p>');
+  });
+
   it('renders images only in image columns and leaves unsupported or missing sources blank', () => {
     const src = 'https://assets.example.com/part.png';
     const html = renderDocToHtml(matrixDoc(), {m: {
@@ -100,6 +125,17 @@ describe('matrix table', () => {
       expect(html).toContain('width="' + expected + '"');
     }
   );
+  it('resolves each image setting independently for each row', () => {
+    const photo = 'https://assets.example.com/test.jpg';
+    const html = renderDocToHtml(matrixDoc(), {m:{
+      columns:[{key:'photo',type:'image',imageWidth:140,imageHeight:50,imagePlacement:'center'}],
+      rows:[{photo,imageHeight:90,imagePlacement:'right'}, {photo,imageWidth:70,imagePlacement:'invalid'}]
+    }});
+    const images = html.match(/<img\b[^>]*>/g) ?? [];
+    expect(images).toHaveLength(2);
+    for (const value of ['width="140"', 'height: 90px', 'data-align="right"']) expect(images[0]).toContain(value);
+    for (const value of ['width="70"', 'height: 50px', 'data-align="center"']) expect(images[1]).toContain(value);
+  });
   it('builds header + body from API columns and rows', () => {
     const html = renderDocToHtml(matrixDoc({ headerBg: '#eee', fontSize: '9px' }), data);
     expect(html).toContain('<th style="background-color: #eee; font-size: 9px;"><p>A</p></th>');

@@ -44,6 +44,11 @@ export const DynamicMatrixTable = Node.create({
         parseHTML: (el) => el.getAttribute('data-header-bg') ?? '#f1f5f9',
         renderHTML: (a) => ({ 'data-header-bg': a.headerBg }),
       },
+      withHeader: {
+        default: true,
+        parseHTML: el => el.getAttribute('data-with-header') !== 'false',
+        renderHTML: attrs => attrs.withHeader === false ? {'data-with-header':'false'} : {},
+      },
       fontSize: {
         default: '12px',
         parseHTML: (el) => el.getAttribute('data-font-size') ?? '12px',
@@ -115,6 +120,16 @@ export function withImageLayout<T extends AnyNode>(base: T): T {
     addAttributes() {
       return {
         ...(this as any).parent?.(),
+        matrixHeight: {
+          default: null,
+          rendered: true,
+          parseHTML: (el: HTMLElement) => Number(el.getAttribute('data-matrix-height')) || null,
+          renderHTML: (attrs: Record<string, any>) => {
+            const height = attrs.matrixHeight;
+            return Number.isInteger(height) && height >= 1 && height <= 1200
+              ? { 'data-matrix-height': height, style: `height: ${height}px; object-fit: contain;` } : {};
+          },
+        },
         align: {
           default: null,
           parseHTML: (el: HTMLElement) => el.getAttribute('data-align'),

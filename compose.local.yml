@@ -1,0 +1,16 @@
+# Overlay for compose.prod.yml. Build the working tree using local image tags.
+services:
+  web:
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: apps/editor/Dockerfile
+  api:
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: apps/render-api/Dockerfile
+    environment:
+      EDITOR_URL: http://localhost:${WEB_PORT:-18080}/embed
+  migrate:
+    pull_policy: never

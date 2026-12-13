@@ -5,6 +5,10 @@
   "engines": { "node": ">=20" },
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
+    "local:compose": "docker compose -p pdf-documents-local --env-file .env.local -f compose.prod.yml -f compose.local.yml",
+    "local:up": "npm run local:compose -- build web api && npm run local:compose -- run --rm migrate && npm run local:compose -- up -d --no-build --wait",
+    "local:down": "npm run local:compose -- down",
+    "local:logs": "npm run local:compose -- logs -f --tail 80",
     "gotenberg": "docker compose up -d",
     "dev:local-api": "npm run local -w apps/render-api",
     "dev:api": "npm run dev -w apps/render-api",

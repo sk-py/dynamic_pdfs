@@ -31,6 +31,8 @@ Use **Variable** and enter a key such as `customer.name`. At render time the ser
 
 ### Choose a table type
 
+For a layout table, clear **Include header in new tables** before inserting. Dynamic tables also have an **Include header** checkbox. To change an existing table, click a cell or select the dynamic table placeholder, then open **Table**. **Toggle header row** switches the first row between labels and ordinary cells in a fixed table. **Table borders → Hide** removes the lines from that table in the editor and PDF.
+
 - **Fixed layout:** Use **Table → Insert table**. Add/delete rows or columns, drag column widths, merge selected cells, or split a merged cell. Use a header row for column labels across printed pages.
 - **Repeat one designed row:** Place the cursor in the row and select **Repeat row**. Enter a top-level array key such as `items`. Put chips such as `name` and `qty` in the row. A sample value of `{"items":[{"name":"Seal wire","qty":5},{"name":"Keypad","qty":1}]}` produces two rows. Item fields take precedence over root fields. Use `item.name` for an explicit item field or `this` for an array of strings. Select Repeat row again to remove repetition.
 - **Columns and rows supplied by the host:** Choose **Dynamic table** and enter the top-level key `table`. Paste the following into **Sample data**. Column order comes from the array, and each column key reads that field from its row.
@@ -53,11 +55,27 @@ Use **Variable** and enter a key such as `customer.name`. At render time the ser
 
 Replace the example URL with an image reachable from Gotenberg. An image column defaults to 80 px. Set `imageWidth` on its column definition for larger photos or a document scan (1–680 px). A missing image leaves a blank cell. The renderer allows up to 5,000 items per repeat or dynamic table and 50 columns per dynamic table.
 
+Set image options directly on a row to override that column's defaults for every image in the row. Each option falls back independently. Width and height are numeric pixels (height 1–1200 px). A single dimension preserves proportions. With both dimensions, the image fits inside the specified box. Placement accepts `left`, `center`, or `right`.
+
+```json
+{
+  "table": {
+    "columns": [{"key":"photo","label":"Photo","type":"image","imageWidth":160,"imagePlacement":"center"}],
+    "rows": [
+      {"photo":"https://assets.example.com/front.jpg"},
+      {"photo":"https://assets.example.com/detail.jpg","imageHeight":90,"imagePlacement":"right"}
+    ]
+  }
+}
+```
+
 The [DU Breakdown create payload](examples/du-breakdown.create.json) demonstrates a report with request-defined columns, rows and image URLs. Post the file to `/api/v1/templates` using a master-admin editor session, then assign a company copy. For `/api/render`, send the company copy ID, host company ID and the contents of `sample` as `data`. Send extra photo-only rows when a finding has multiple pictures. Use an empty cell for a missing photo, and omit a table's data key to omit the whole table.
 
 ### Images and page layout
 
-- Insert a static image with **Image URL** or upload a JPEG, PNG, GIF, or WebP up to 2 MB. Uploaded images become part of the saved layout. For a dynamic image, enter a binding such as `{{photoUrl}}` in the image URL control. This works inside a designed table cell and in a repeating row. Supply a reachable HTTP(S) image or a raster data URI in the business data.
+- Select text and open **Text style** to choose a font, size, colour, highlight, underline, strikethrough, or link.
+- Toggle **Show margin guides** to see the content boundary while editing. The guides follow the margins under **Page layout** and appear only in the editor. Use **Preview PDF** to check page breaks.
+- Insert a static image with **Image URL** or upload a JPEG, PNG, GIF, or WebP up to 2 MB. For a logo supplied by the API, click in the document or a table cell, choose **Dynamic image**, and enter `company.logoUrl`. In sample or API data supply `{"company":{"logoUrl":"https://assets.example.com/logo.png"}}`. In a row repeated for `items`, enter `item.photoUrl` and supply a `photoUrl` on each item. The editor shows the field name and the PDF uses its image. Missing URLs leave the image out.
 - Select an image to change its alignment, choose a preset size, or drag the width slider. Preview a PDF to check the printed dimensions.
 - **Page layout** includes portrait/landscape orientation and independent margins in millimetres. Leave space for the header and footer. Choose **Every page**, **Document start only** for the header, or **Document end only** for the footer. A one-time header or footer occupies the respective page margin.
 - Choose page numbers independently: off, a bare number, “Page 1”, “Page No 1”, or “Page 1 of 3”. Set the header/footer position and alignment. Older layouts containing `{page}` and `{total}` can use their existing counters.

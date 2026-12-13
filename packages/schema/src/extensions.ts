@@ -7,16 +7,22 @@ import { TableHeader } from '@tiptap/extension-table-header';
 import { TableCell } from '@tiptap/extension-table-cell';
 import { DynamicMatrixTable, VariableChip, withCellStyle, withImageLayout, withRepeatKey } from './nodes';
 import { TextAlign } from '@tiptap/extension-text-align';
+import { TextStyle, FontFamily, FontSize, Color } from '@tiptap/extension-text-style';
+import { Highlight } from '@tiptap/extension-highlight';
+import type { NodeViewRenderer } from '@tiptap/core';
 
 /**
  * ONE schema for editor and backend. If a node/attribute isn't in here, ProseMirror silently drops it,
  * so editor and server must never define their own copies.
  */
-export function createExtensions(opts: { resizableTables?: boolean } = {}) {
+export function createExtensions(opts: { resizableTables?: boolean; imageView?: NodeViewRenderer } = {}) {
+  const image = withImageLayout(Image);
   return [
-    StarterKit,
+    StarterKit.configure({ link: { openOnClick: false } }),
+    TextStyle, FontFamily, FontSize, Color,
+    Highlight.configure({ multicolor: true }),
     BlockSpacing,
-    withImageLayout(Image),
+    opts.imageView ? image.extend({addNodeView: () => opts.imageView!}) : image,
     Table.configure({ resizable: !!opts.resizableTables }),
     withRepeatKey(TableRow),
     withCellStyle(TableHeader),

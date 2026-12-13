@@ -1,9 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { DEFAULT_WATERMARK, GAP_CSS, GAP_SIZES, DEFAULT_MARGINS_MM, IMAGE_SIZE_WIDTHS, SAFE_KEY_REGEX, createExtensions, type PageSettings, type TemplateDef } from '@pdf-templates/schema';
+import { DEFAULT_WATERMARK, GAP_CSS, GAP_SIZES, TABLE_BORDER_CSS, DEFAULT_MARGINS_MM, IMAGE_SIZE_WIDTHS, SAFE_KEY_REGEX, createExtensions, type PageSettings, type TemplateDef } from '@pdf-templates/schema';
+import { DOMSerializer, type Node as DocumentNode } from '@tiptap/pm/model';
+import { TextTools } from './components/TextTools';
 import { ImageUploadButton } from './components/ImageUploadButton';
 import { addSampleVariable } from './sampleData';
 import { request, type Entry, type Session } from './api/client';
+
+function imageView(node: DocumentNode) {
+  const binding = /^\{\{([^{}]+)\}\}$/.exec(node.attrs.src);
+  if (!binding) return { dom: DOMSerializer.fromSchema(node.type.schema).serializeNode(node) as HTMLElement };
+  const dom = document.createElement('span');
+  dom.className = 'bound-image';
+  dom.textContent = 'Image · ' + binding[1];
+  dom.style.width = (Number(node.attrs.width) || IMAGE_SIZE_WIDTHS.medium) + 'px';
+  if (node.attrs.align !== 'left') dom.style.marginLeft = node.attrs.align ? 'auto' : '0';
+  if (node.attrs.align !== 'right') dom.style.marginRight = 'auto';
+  if (node.attrs.gapAfter != null) dom.dataset.gapAfter = String(node.attrs.gapAfter);
+  return { dom };
+}
 
 export function TemplateEditor({ entry, session, close }: { entry: Entry; session: Session; close: () => void }) {
   const [name, setName] = useState(entry.name);
@@ -16,6 +31,12 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   const [page, setPage] = useState<PageSettings>(entry.template.page ?? {});
   const watermarkStyle = { ...DEFAULT_WATERMARK, ...page.watermarkStyle };
   const margins = page.marginsMm ?? DEFAULT_MARGINS_MM;
+  const [showMargins, setShowMargins] = useState(false);
+  const [withHeader, setWithHeader] = useState(true);
+  const [field, setField] = useState<'variable'|'matrix'|'repeat'|'url'|'image'|null>(null);
+  const [fieldValue, setFieldValue] = useState('');
+  const sheet = page.size === 'Letter' ? [215.9,279.4] : [210,297];
+  if (page.orientation === 'landscape') sheet.reverse();
   const layoutVersion = useRef(0);
   const updatePage = <K extends keyof PageSettings>(key: K, value: PageSettings[K]) => {
     layoutVersion.current++;
@@ -31,7 +52,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
 
 
 
-  const extensions = useMemo(() => createExtensions({ resizableTables: true }), []);
+  const extensions = useMemo(() => createExtensions({ resizableTables: true, imageView:({node}) => imageView(node) }), []);
   const options = { editable:entry.canEdit !== false, extensions, shouldRerenderOnTransaction: true };
   const body = useEditor({ ...options, content: entry.template.body });
   const header = useEditor({ ...options, content: entry.template.header });
@@ -40,11 +61,9 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   useEffect(() => () => { if (lastUrl.current) URL.revokeObjectURL(lastUrl.current); }, []);
   if (!editor) return null;
 
-  const ask = (label: string) => {
-    const key = window.prompt(label)?.trim();
-    if (!key) return null;
-    if (!SAFE_KEY_REGEX.test(key)) { window.alert('Use letters, numbers, underscores and dots only, e.g. customer.name'); return null; }
-    return key;
+  const openField = (next: typeof field) => {
+    setField(next);
+    setFieldValue('');
   };
 
 
@@ -67,9 +86,20 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     </select></label>;
   }
   const chain = () => editor.chain().focus();
-  const insertVariable = () => {
-    const key = ask('Variable key (e.g. customer.name)');
-    if (!key || !chain().insertContent({ type: 'variableChip', attrs: { key } }).run()) return;
+  const insertField = () => {
+    const key = fieldValue.trim();
+    if (!key || !field) return;
+    if (field !== 'url' && !SAFE_KEY_REGEX.test(key)) return;
+    const inRepeatRow = !!editor.getAttributes('tableRow').repeatKey;
+    const commands = chain();
+    const inserted = field === 'variable' ? commands.insertContent({type:'variableChip',attrs:{key}}).run()
+      : field === 'matrix' ? commands.insertContent({type:'dynamicMatrixTable',attrs:{dataKey:key,withHeader}}).run()
+      : field === 'repeat' ? commands.updateAttributes('tableRow',{repeatKey:key}).run()
+      : field === 'image' ? commands.setImage({src:'{{'+key+'}}', width:IMAGE_SIZE_WIDTHS.medium}).run()
+      : commands.setImage({src:key}).run();
+    if (!inserted) return;
+    setField(null);
+    if (field !== 'variable' && (field !== 'image' || inRepeatRow)) return;
     try {
       setDataText(addSampleVariable(dataText, key));
     } catch (error) {
@@ -77,12 +107,10 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
       setMessage('Variable inserted. ' + reason + ' Add the sample field manually.');
     }
   };
-  const insertMatrix = () => { const key = ask('Data key holding { columns, rows } (e.g. matrix)'); if (key) chain().insertContent({ type: 'dynamicMatrixTable', attrs: { dataKey: key } }).run(); };
   const setRepeat = () => {
     const current = editor.getAttributes('tableRow').repeatKey as string | null;
     if (current) { chain().updateAttributes('tableRow', { repeatKey: null }).run(); return; }
-    const key = ask('Repeat this row for each item in data key (e.g. items)');
-    if (key) chain().updateAttributes('tableRow', { repeatKey: key }).run();
+    openField('repeat');
   };
   // Alignment buttons act on the selected image, otherwise on the current paragraph/heading.
   const imageSelected = editor.isActive('image');
@@ -94,10 +122,8 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     imageSelected ? editor.getAttributes('image').align === a : editor.isActive({ textAlign: a });
   const isImageWidth = (w: number) => imageSelected && editor.getAttributes('image').width === w;
   const imageWidth = imageSelected ? Number(editor.getAttributes('image').width) || undefined : undefined;
-  const insertImage = () => {
-    const src = window.prompt('Image URL or data binding such as {{photoUrl}}')?.trim();
-    if (src) chain().setImage({ src }).run();
-  };
+  const tableType = editor.isActive('dynamicMatrixTable') ? 'dynamicMatrixTable' : 'table';
+  const hasTable = editor.isActive(tableType);
 
 
 
@@ -160,9 +186,10 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         <label className="editor-title">Template name<input value={name} onChange={e => setName(e.target.value)} /></label>
         </fieldset>
         <nav aria-label="Document section">{(['header','body','footer'] as const).map(key =>
-          <button key={key} aria-pressed={part === key} onClick={() => setPart(key)}>{key}</button>)}</nav>
+          <button key={key} aria-pressed={part === key} onClick={() => {setPart(key); setField(null);}}>{key}</button>)}</nav>
+        <label className="guide-toggle"><input type="checkbox" checked={showMargins} onChange={e => setShowMargins(e.target.checked)} /> Show margin guides</label>
         <fieldset className="document-controls" disabled={entry.canEdit===false}>
-        <style>{GAP_CSS}</style>
+        <style>{GAP_CSS + TABLE_BORDER_CSS}</style>
         <div className="toolbar">
           <B onClick={() => chain().toggleBold().run()} active={editor.isActive('bold')} title="Bold"><strong>B</strong></B>
           <B onClick={() => chain().toggleItalic().run()} active={editor.isActive('italic')} title="Italic"><em>I</em></B>
@@ -171,8 +198,14 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <B onClick={() => chain().toggleHeading({ level: 3 }).run()} active={editor.isActive('heading', { level: 3 })}>H3</B>
           <B onClick={() => chain().toggleBulletList().run()} active={editor.isActive('bulletList')}>• List</B>
           <span className="sep" />
+          <TextTools key={part} editor={editor} />
           <details className="tool-menu"><summary>Table</summary><div>
-          <B onClick={() => chain().insertTable({ rows: 2, cols: 3, withHeaderRow: true }).run()}>Insert table</B>
+          <label><input type="checkbox" checked={withHeader} onChange={e => setWithHeader(e.target.checked)} /> Include header in new tables</label>
+          <B onClick={() => chain().insertTable({ rows: 2, cols: 3, withHeaderRow: withHeader }).run()}>Insert table</B>
+          <B disabled={!hasTable} onClick={() => tableType === 'table' ? chain().toggleHeaderRow().run() : chain().updateAttributes(tableType,{withHeader:editor.getAttributes(tableType).withHeader === false}).run()}>Toggle header row</B>
+          <label>Table borders<select disabled={!hasTable} value={editor.getAttributes(tableType).borders ?? ''} onChange={e => chain().updateAttributes(tableType,{borders:e.target.value || null}).run()}>
+            <option value="">Section default</option><option value="visible">Show</option><option value="hidden">Hide</option>
+          </select></label>
           <B onClick={() => chain().addRowAfter().run()}>Add row</B>
           <B onClick={() => chain().addColumnAfter().run()}>Add column</B>
           <B onClick={() => chain().deleteRow().run()}>Delete row</B>
@@ -182,9 +215,10 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <B onClick={() => chain().splitCell().run()} disabled={!editor.can().splitCell()} title="Cursor in a merged cell: split it back">Split cell</B>
           <B onClick={setRepeat} active={!!editor.getAttributes('tableRow').repeatKey} title="Cursor in a row: repeat it per API item">Repeat row</B></div></details>
           <span className="sep" />
-          <B onClick={insertVariable}>{'{{ }} Variable'}</B>
-          <B onClick={insertMatrix}>Dynamic table</B>
-          <B onClick={insertImage}>Image URL</B>
+          <B onClick={() => openField('variable')}>{'{{ }} Variable'}</B>
+          <B onClick={() => openField('matrix')}>Dynamic table</B>
+          <B onClick={() => openField('url')}>Image URL</B>
+          <B onClick={() => openField('image')}>Dynamic image</B>
           <ImageUploadButton editor={editor} />
           {imageSelected && <>
           <B onClick={() => chain().setImageSmall().run()} disabled={!imageSelected} active={isImageWidth(IMAGE_SIZE_WIDTHS.small)} title="Click an image first">Small image</B>
@@ -208,7 +242,23 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <B onClick={() => align('center')} active={isAligned('center')}>Center</B>
           <B onClick={() => align('right')} active={isAligned('right')}>Right</B>
         </div>
-        <EditorContent editor={editor} className="page" />
+        {field && <form className="insert-field" onSubmit={e => {e.preventDefault(); insertField();}}>
+          <label>{{variable:'Variable key',matrix:'Table data key',repeat:'Row array key',url:'Image URL',image:'Image URL variable'}[field]}
+            <input autoFocus key={field} required type="text"
+              pattern={field === 'url' ? undefined : SAFE_KEY_REGEX.source}
+              placeholder={{variable:'customer.name',matrix:'table',repeat:'items',url:'https://example.com/logo.png',image:'company.logoUrl'}[field]}
+              value={fieldValue} onChange={e => setFieldValue(e.target.value)} /></label>
+          {field === 'matrix' && <label><input type="checkbox" checked={withHeader} onChange={e => setWithHeader(e.target.checked)} /> Include header</label>}
+          <button type="submit">Apply</button><button type="button" onClick={() => setField(null)}>Cancel</button>
+        </form>}
+        <div className="paper-viewport" style={{maxWidth:sheet[0]+'mm'}}>
+          <div data-part={part} className={'paper-sheet' + (showMargins ? ' show-guides' : '')} style={{
+            aspectRatio:sheet.join(' / '),
+            ...Object.fromEntries(Object.entries(margins).map(([side, mm]) => ['--margin-'+side, (mm*100/sheet[0])+'cqw']))
+          }}>
+            <EditorContent editor={editor} className="page" />
+          </div>
+        </div>
         <details className="settings"><summary>Page layout</summary><div className="settings-grid">
         <label>Orientation
           <select value={page.orientation ?? 'portrait'} onChange={(e) => updatePage('orientation', e.target.value as 'portrait' | 'landscape')}>

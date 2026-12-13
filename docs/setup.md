@@ -1,5 +1,23 @@
 ﻿# Setup and deployment
 
+## Run the whole app locally with Docker
+
+Start Docker Desktop and your existing local PostgreSQL instance. From the repository root, copy the settings once in PowerShell:
+
+```powershell
+Copy-Item .env.local.example .env.local
+```
+
+In `.env.local`, set `MASTER_ADMIN_PASSWORD` for username `admin` and fill in `DATABASE_URL` with your local database credentials. Startup runs migrations against this database. The example uses `host.docker.internal` to reach PostgreSQL from Docker Desktop. For a separate VM, use its reachable hostname or IP. PostgreSQL must accept connections from the containers. URL-encode special characters in the database password.
+
+```sh
+npm run local:up
+```
+
+Open **http://localhost:18080/login**. Nginx serves the editor and API at this address. Change `WEB_PORT` if the port is occupied.
+
+Run the same command after editing code to rebuild the local images. The services stay up when the terminal closes. Use `npm run local:logs` to follow logs and `npm run local:down` to stop the stack. For a fresh database, optionally load the starter templates with `npm run local:compose -- run --rm migrate node scripts/import-templates.mjs`.
+
 ## 1. Prepare the services
 
 Run commands from the repository root. Use Node 24, npm, PostgreSQL (the local setup uses PostgreSQL 16), and Docker Compose. Allow the API to reach both PostgreSQL and Gotenberg.
