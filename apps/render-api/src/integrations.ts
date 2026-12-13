@@ -4,19 +4,21 @@ import type { FastifyInstance } from 'fastify';
 import type { PgStore } from './postgres';
 import { fail } from './templateService';
 
-const origin = z.string().trim().max(255).refine(value => {
+export const applicationOrigin = z.string().trim().max(255).refine(value => {
   try {
     const url = new URL(value);
-    return url.origin === value && /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/.test(value);
+    if (url.origin !== value) return false;
+    if (url.protocol === 'http:') return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    return /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/.test(value);
   } catch { return false; }
-}, 'Enter an exact HTTPS origin without a path or trailing slash');
+}, 'Enter an exact HTTPS origin or a local testing origin such as http://localhost:5173, without a path or trailing slash');
 
-const origins = z.array(origin).max(30).transform(values => [...new Set(values)]);
+const origins = z.array(applicationOrigin).max(30).transform(values => [...new Set(values)]);
 const appId = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/, 'Use lowercase letters, digits and hyphens');
 export const digest = (value:string) => createHash('sha256').update(value).digest('hex');
 
 export function legacyOrigins(): string[] {
-  return (process.env.HOST_ORIGINS || '').split(',').filter(Boolean).map(value => origin.parse(value));
+  return (process.env.HOST_ORIGINS || '').split(',').filter(Boolean).map(value => applicationOrigin.parse(value));
 }
 
 export function registerIntegrations(api:FastifyInstance, db:PgStore) {

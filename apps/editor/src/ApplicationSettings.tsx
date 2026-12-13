@@ -51,7 +51,7 @@ export function ApplicationSettings({apps,token,reload}:{apps:HostApplication[];
     </select></label>
     <form onSubmit={e=>{e.preventDefault();void submit('save');}}>
       {!current && <label>Application ID<input required maxLength={63} pattern="[a-z][a-z0-9\-]*" value={id} onChange={e=>setId(e.target.value)} /></label>}
-      <label>Allowed iframe origins (one HTTPS origin per line)<textarea rows={3} value={origins} onChange={e=>setOrigins(e.target.value)}/></label>
+      <label>Allowed iframe origins (one per line)<textarea rows={3} placeholder={'https://crm.example.com\nhttp://localhost:5173'} value={origins} onChange={e=>setOrigins(e.target.value)}/></label>
       <button className="primary">Save application</button>
     </form>
     {current && <><h3>Backend service key</h3>

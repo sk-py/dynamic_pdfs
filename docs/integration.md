@@ -14,7 +14,7 @@ A host has two jobs. Its frontend opens the PDF workspace for a signed-in user. 
 | Verified user or branch ID | User `42`, branch `east` | Matching individual or branch grants |
 | Company copy ID and data mapping | Copy UUID and fields such as `jobNo` | Rendering the right record and layout |
 
-In **Administration ? Applications**, select or register the application, save its HTTPS frontend origins and generate its backend service key. Store the key on the host backend. Then register the company, map authorities and assign a template copy. A company-wide role grant works with company and authority alone.
+In **Administration ? Applications**, select or register the application, save its exact frontend origins, such as https://crm.example.com or http://localhost:5174 for local testing, and generate its backend service key. Store the key on the host backend. Then register the company, map authorities and assign a template copy. A company-wide role grant works with company and authority alone.
 
 ## 2. Implement the launch endpoint on the host backend
 

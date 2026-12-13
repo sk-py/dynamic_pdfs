@@ -43,7 +43,7 @@ Open the editor as a master admin and select **Administration ? Applications**. 
 docker compose -f compose.prod.yml exec api node scripts/admin-code.mjs
 ```
 
-Open `https://documents.actifyzone.com/embed` directly and enter the single-use code within 60 seconds. Select CRM or register a new application ID, enter its exact HTTPS frontend origins, and save. Select **Generate service key** and copy it to the host backend's secret store using your team's secure handoff channel. Each key is displayed once. Replacing or revoking it immediately invalidates the previous key for new backend requests. Existing editor sessions keep their usual expiry. Origin changes apply on the next iframe load.
+Open `https://documents.actifyzone.com/embed` directly and enter the single-use code within 60 seconds. Select CRM or register a new application ID, enter its exact frontend origins (HTTPS, or HTTP on localhost or 127.0.0.1 for testing), and save. Select **Generate service key** and copy it to the host backend's secret store using your team's secure handoff channel. Each key is displayed once. Replacing or revoking it immediately invalidates the previous key for new backend requests. Existing editor sessions keep their usual expiry. Origin changes apply on the next iframe load.
 
 When upgrading from v1.0.1, existing environment keys continue working until replaced or revoked in the UI. The previous shared origin list appears under CRM initially. Assign each origin to the appropriate application before trimming the CRM list.
 
