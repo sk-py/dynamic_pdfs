@@ -68,7 +68,8 @@ it('launches once, scopes access, persists a rich template and renders its saved
   }
 }, 45_000);
 
-it('launches the CRM editor with the identity returned by the host validator', async () => {
+it.each([['','crm'],['crm-test','crm-test']])('uses the verified CRM identity with adapter app %j', async (setting, expectedApp) => {
+  vi.stubEnv('CRM_ADAPTER_APP_ID',setting);
   vi.stubEnv('CRM_VALIDATE_TOKEN_URL','https://crm.example.test/api/auth/validateToken');
   const validate = vi.fn(async () => Response.json({id:42,authority:'USER',groupCompanyId:17}));
   vi.stubGlobal('fetch', validate);
@@ -76,10 +77,10 @@ it('launches the CRM editor with the identity returned by the host validator', a
   try {
     const route = {method:'POST' as const,url:'/api/pdf-editor/launch'};
     expect((await app.inject(route)).statusCode).toBe(401);
-    const launch = await app.inject({...route,headers:{authorization:'Bearer test-token'},payload:{role:'master_admin'}});
+    const launch = await app.inject({...route,headers:{authorization:'Bearer test-token'},payload:{role:'master_admin',appId:'other'}});
     expect(launch.statusCode).toBe(200);
     const session = await app.inject({method:'POST',url:'/v1/editor/session',payload:{launchCode:launch.json().launchCode}});
-    expect(session.json()).toMatchObject({appId:'crm',userId:'42',companyId:'17',role:'user'});
+    expect(session.json()).toMatchObject({appId:expectedApp,userId:'42',companyId:'17',role:'user'});
   } finally {
     await app.close();
     vi.unstubAllGlobals();

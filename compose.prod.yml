@@ -32,6 +32,7 @@ services:
       HR_SERVICE_KEY: ${HR_SERVICE_KEY:-}
       ECOM_SERVICE_KEY: ${ECOM_SERVICE_KEY:-}
       CRM_VALIDATE_TOKEN_URL: ${CRM_VALIDATE_TOKEN_URL:-}
+      CRM_ADAPTER_APP_ID: ${CRM_ADAPTER_APP_ID:-crm}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
     depends_on:
       gotenberg:

@@ -24,6 +24,8 @@ Edit `.env`. Set the database password (URL-encoded). Master admins manage host 
 
 ## Start the release
 
+For the temporary CRM adapter, pair the validator URL with its registered application ID. For example, set `CRM_ADAPTER_APP_ID=crm-test` when the test validator returns company IDs mapped under `crm-test`. The default is `crm`. Recreate the API container after changing this setting.
+
 ```sh
 sh deploy.sh "$PDF_VERSION"
 docker compose -f compose.prod.yml run --rm migrate node scripts/import-templates.mjs

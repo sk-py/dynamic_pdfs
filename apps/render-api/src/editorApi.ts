@@ -88,6 +88,7 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
       role, authority:d.authorityId ?? (role === 'master_admin' ? 'MASTER_ADMIN' : d.role)});
   });
   const validator = process.env.CRM_VALIDATE_TOKEN_URL ?? "https://service-test.actifyzone.com/CRM-SERVICE//api/auth/validateToken";
+  const adapterAppId = process.env.CRM_ADAPTER_APP_ID?.trim() || 'crm';
   if (validator && new URL(validator).protocol !== 'https:') throw new Error('CRM_VALIDATE_TOKEN_URL must use HTTPS');
   app.post('/api/pdf-editor/launch', async (req, reply) => {
     if (!bearer(req)) fail(401,'CRM login required');
@@ -108,7 +109,7 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     const companyId = user.companyId ?? (store instanceof PgStore ? undefined : user.groupCompanyId) ?? (role === 'master_admin' ? 'master-admin' : undefined);
     if (!companyId) fail(403,'CRM company required');
     reply.header('Cache-Control','no-store');
-    return launch({appId:'crm', userId:user.id ?? '', role, companyId, branchId:user.branchId ?? undefined, authority:role === 'master_admin' ? user.authority : user.authority_id ?? user.authority});
+    return launch({appId:adapterAppId, userId:user.id ?? '', role, companyId, branchId:user.branchId ?? undefined, authority:role === 'master_admin' ? user.authority : user.authority_id ?? user.authority});
   });
   app.post('/v1/editor/session', async (req, reply) => {
     const { launchCode } = parse(z.object({ launchCode: field }), req.body);
