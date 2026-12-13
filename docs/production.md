@@ -4,6 +4,8 @@ GitHub Actions builds and tests two Linux x86-64 images. The VM downloads a smal
 
 ## Publish a version
 
+After committing your changes, run `sh deploy/release.sh publish v1.2.3` in the checkout with a fresh version. This pushes your current branch and the release tag together. Once GitHub Actions publishes the release, run `sh /opt/pdf-documents/release.sh deploy v1.2.3` on the VM. For an older installation, copy `deploy/release.sh` to `/opt/pdf-documents/release.sh` once.
+
 Commit the application and deployment files together, push your branch, and tag the commit you intend to release. For example, push a fresh tag with `git tag v1.0.0` and `git push origin v1.0.0`. GitHub Actions needs permission to publish packages and create releases. It runs tests, builds both images, migrates a test database, and checks a real PDF through Nginx before publishing to GHCR. Use a new tag for each release.
 
 ## Prepare the VM once

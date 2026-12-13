@@ -63,5 +63,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tar -czf pdf-deploy.tar.gz compose.prod.yml -C deploy .env.example deploy.sh documents.nginx.conf
+          tar -czf pdf-deploy.tar.gz compose.prod.yml -C deploy .env.example deploy.sh release.sh documents.nginx.conf
           gh release create "$PDF_VERSION" pdf-deploy.tar.gz --verify-tag --generate-notes
