@@ -1,5 +1,6 @@
 import { PgStore } from './postgres';
 import { registerAdmin } from './adminApi';
+import { digest } from './integrations';
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -51,7 +52,20 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     return key;
   };
   const bearer = (req: FastifyRequest) => req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1] ?? '';
-  const service = (req: FastifyRequest) => hosts.get(bearer(req)) ?? fail(401, 'Invalid service credential');
+  const service = async (req: FastifyRequest):Promise<string> => {
+    const key = bearer(req);
+    if (!key) fail(401,'Invalid service credential');
+    const legacy = hosts.get(key);
+    if (!(store instanceof PgStore)) return legacy ?? fail(401,'Invalid service credential');
+    const result = await store.pool.query('SELECT id FROM applications WHERE key_hash=$1 OR (id=$2 AND NOT key_managed)',
+      [digest(key),legacy ?? null]);
+    return result.rows[0]?.id ?? fail(401,'Invalid service credential');
+  };
+  app.get('/v1/editor/frame-policy', async (_req,reply) => {
+    const permitted = store instanceof PgStore ? await store.frameOrigins() : [];
+    return reply.header('Cache-Control','no-store').header('X-Frame-Origins',permitted.join(','))
+      .header('X-Frame-Policy','frame-ancestors '+(permitted.join(' ') || "'none'")).send({});
+  });
   const resolve = async (p:Principal) => store instanceof PgStore ? store.resolve(p) : p;
   const principal = async (req: FastifyRequest) => {
     const session = tokens.get(bearer(req));
@@ -65,7 +79,7 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     launchCode: issue(p, true), expiresInSeconds: 60
   }); };
   app.post('/v1/editor/launches', async (req, reply) => {
-    const appId = service(req);
+    const appId = await service(req);
     reply.header('Cache-Control','no-store');
     const d = identity.parse(req.body);
     const role = d.role === 'master_admin' ? 'master_admin' : 'user';
@@ -98,6 +112,13 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
   });
   app.post('/v1/editor/session', async (req, reply) => {
     const { launchCode } = parse(z.object({ launchCode: field }), req.body);
+    if (launchCode.startsWith('admin_') && store instanceof PgStore && launchCode.length === 49) {
+      const consumed = await store.pool.query('DELETE FROM admin_launch_codes WHERE digest=$1 AND expires_at>now() RETURNING digest',[digest(launchCode)]);
+      if (!consumed.rowCount) fail(401,'Launch code expired or invalid');
+      const p = await resolve({appId:'crm',userId:'',companyId:'master-admin',role:'master_admin',authority:'MASTER_ADMIN'});
+      reply.header('Cache-Control','no-store');
+      return {token:issue(p,false),...p,companyWorkspace:true};
+    }
     const code = tokens.get(launchCode);
     if (!code?.launch || code.expires <= Date.now()) fail(401, 'Launch code expired or invalid');
     tokens.delete(launchCode);
@@ -135,5 +156,5 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     return reply.type('application/pdf').send(Buffer.from(await render(value.template, value.data)));
   });
   if (store instanceof PgStore) registerAdmin(app,store,principal);
-  return { service, configured: hosts.size > 0 };
+  return { service, configured: store instanceof PgStore || hosts.size > 0 };
 }

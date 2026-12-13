@@ -45,7 +45,7 @@ Use the [production Compose guide](production.md) for the tagged images and VM d
 | Setting | Where and when | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | API runtime and migration job | PostgreSQL connection. Use the company workspace for deployments. |
-| `CRM_SERVICE_KEY`, `HR_SERVICE_KEY`, `ECOM_SERVICE_KEY` | API and corresponding host backend | Distinct strong secrets, one per enabled app. The key identifies the app. |
+| `CRM_SERVICE_KEY`, `HR_SERVICE_KEY`, `ECOM_SERVICE_KEY` | API and corresponding host backend | Legacy credentials and local simulation. Production keys are generated in Administration ? Applications. |
 | `EDITOR_URL` | API runtime | Full editor address returned at launch, e.g. `https://pdf.example.com/embed`. |
 | `VITE_HOST_ORIGINS` | Editor build environment | Comma-separated exact parent origins, e.g. `https://crm.example.com,https://hr.example.com`. Use scheme and optional port, without a path or trailing slash. |
 | `HOST`, `PORT` | API runtime | Default `127.0.0.1:4000`. Set `HOST=0.0.0.0` when a separate container needs to connect. |

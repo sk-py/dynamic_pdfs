@@ -23,6 +23,7 @@ WORKDIR /workspace
 COPY --from=production-dependencies /workspace/ ./
 WORKDIR /workspace/apps/render-api
 COPY --from=build /workspace/build/ ./
+COPY apps/render-api/scripts/admin-code.mjs scripts/
 COPY apps/render-api/migrations migrations
 COPY apps/render-api/templates templates
 USER node

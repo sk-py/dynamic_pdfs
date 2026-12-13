@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { ApplicationSettings, type HostApplication } from './ApplicationSettings';
 import { request, type Session } from './api/client';
 
 type Link = {id:string;companyId:string;appId:string;hostId:string};
 type Grant = {kind:'role'|'user';subject:string;branch:string;permission:'view'|'edit'};
 type Catalog = {
-  apps:{id:string}[]; companies:{id:string;name:string}[]; links:Link[];
+  apps:HostApplication[]; companies:{id:string;name:string}[]; links:Link[];
   templates:{id:string;name:string;linkId:string|null;sourceId:string|null}[];
   authorities:{appId:string;authority:string;role:string}[];
   users:{linkId:string;userId:string;role:string}[];
@@ -30,9 +31,9 @@ function Companies({data,mutate}:{data:Catalog;mutate:Mutate}) {
     <form onSubmit={async e=>{e.preventDefault();const result=await mutate('/companies','POST',{id:id || undefined,name,links:Object.entries(links).map(([appId,hostId])=>({appId,hostId}))}); if(result?.id) setId(result.id);}}>
       {id && <small>PDF company ID <code>{id}</code></small>}
       <label>Company name<input required value={name} onChange={e=>setName(e.target.value)}/></label>
-      {data.apps.map(({id:app})=><div className="admin-line" key={app}><label><input type="checkbox" checked={app in links} onChange={e=>{
+      {data.apps.map(({id:app})=><div className="admin-line" key={app}><label><input type="checkbox" checked={Object.prototype.hasOwnProperty.call(links,app)} onChange={e=>{
         const next={...links}; if(e.target.checked) next[app]=''; else delete next[app]; setLinks(next);
-      }}/> {app.toUpperCase()}</label>{app in links && <label>Host company ID<input required value={links[app]} onChange={e=>setLinks({...links,[app]:e.target.value})}/></label>}</div>)}
+      }}/> {app.toUpperCase()}</label>{Object.prototype.hasOwnProperty.call(links,app) && <label>Host company ID<input required value={links[app]} onChange={e=>setLinks({...links,[app]:e.target.value})}/></label>}</div>)}
       <button className="primary" disabled={!Object.keys(links).length}>Save company</button>
     </form></>;
 }
@@ -111,8 +112,8 @@ export function Administration({session,close}:{session:Session;close:()=>void})
     catch(e){setStatus((e as Error).message);}finally{setBusy(false);}
   };
   return <main className="library admin"><button onClick={close}>Back to library</button><h1>Administration</h1>
-    <nav>{['Companies','Role mappings','Template assignments'].map(t=><button aria-pressed={t===tab} key={t} onClick={()=>{setTab(t);setStatus('');}}>{t}</button>)}</nav>
-    {data && <fieldset disabled={busy} className="admin-panel">{tab==='Companies'?<Companies data={data} mutate={mutate}/>:tab==='Role mappings'?<Mappings data={data} mutate={mutate}/>:<Copies data={data} mutate={mutate}/>}</fieldset>}
+    <nav>{['Applications','Companies','Role mappings','Template assignments'].map(t=><button aria-pressed={t===tab} key={t} onClick={()=>{setTab(t);setStatus('');}}>{t}</button>)}</nav>
+    {data && <fieldset disabled={busy} className="admin-panel">{tab==='Applications'?<ApplicationSettings apps={data.apps} token={session.token} reload={load}/>:tab==='Companies'?<Companies data={data} mutate={mutate}/>:tab==='Role mappings'?<Mappings data={data} mutate={mutate}/>:<Copies data={data} mutate={mutate}/>}</fieldset>}
     <p role="status">{status || (!data?'Loading administration…':'')}</p>
   </main>;
 }

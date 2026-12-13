@@ -20,7 +20,7 @@ tar -xzf pdf-deploy.tar.gz
 install -m 600 .env.example .env
 ```
 
-Edit `.env`. Set the database password (URL-encoded), a distinct secret for each enabled host, and `HOST_ORIGINS` to the actual CRM, HR or e-commerce **frontend origins**. Use comma-separated lowercase HTTPS origins without spaces, paths or trailing slashes. The web container uses the list for iframe messages and the framing policy at startup. Set `CRM_VALIDATE_TOKEN_URL` only if using the temporary CRM adapter. If the browser calls that adapter across origins, also set `CORS_ORIGINS` to the calling frontend origins. Java integrations use server-side service keys.
+Edit `.env`. Set the database password (URL-encoded). Master admins manage host origins and backend keys inside the editor. Set `CRM_VALIDATE_TOKEN_URL` only if using the temporary CRM adapter. The registered frontend origins also apply to cross-origin browser requests. Java integrations use server-side service keys.
 
 ## Start the release
 
@@ -34,6 +34,18 @@ The script pulls images, applies migrations, starts the services and checks the 
 Install the included `documents.nginx.conf` in the host's enabled Nginx configuration. Adjust the certificate paths if your VM uses another certificate provider. Run `sudo nginx -t && sudo systemctl reload nginx`. The host forwards HTTPS to `127.0.0.1:8080`. The container serves `/embed` and forwards `/api/` to Fastify. Allow this domain in the host frontend's iframe policy.
 
 Check `https://documents.actifyzone.com/api/health` for `{"ok":true}`, then launch the editor from an allowed application and preview an assigned template. The public Java endpoints are `https://documents.actifyzone.com/api/v1/editor/launches` and `https://documents.actifyzone.com/api/render`.
+
+## Register applications
+
+Open the editor as a master admin and select **Administration ? Applications**. On a fresh VM, run the following in the deployment directory with the deployed `PDF_VERSION` exported:
+
+```sh
+docker compose -f compose.prod.yml exec api node scripts/admin-code.mjs
+```
+
+Open `https://documents.actifyzone.com/embed` directly and enter the single-use code within 60 seconds. Select CRM or register a new application ID, enter its exact HTTPS frontend origins, and save. Select **Generate service key** and copy it to the host backend's secret store using your team's secure handoff channel. Each key is displayed once. Replacing or revoking it immediately invalidates the previous key for new backend requests. Existing editor sessions keep their usual expiry. Origin changes apply on the next iframe load.
+
+When upgrading from v1.0.1, existing environment keys continue working until replaced or revoked in the UI. The previous shared origin list appears under CRM initially. Assign each origin to the appropriate application before trimming the CRM list.
 
 ## Upgrade
 

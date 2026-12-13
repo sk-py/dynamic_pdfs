@@ -40,15 +40,21 @@ export function buildServer(deps: { store?: TemplateService | PgStore; render?: 
 
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test', bodyLimit: 5 * 1024 * 1024 });
   const localOrigins = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://localhost:5174';
-  app.register(cors, {
-    origin: (process.env.CORS_ORIGINS ?? localOrigins).split(',').map(origin => origin.trim()).filter(Boolean),
-    methods: ['GET', 'POST', 'PUT'],
-    allowedHeaders: ['Authorization', 'Content-Type', 'X-API-Key'],
-  });
+
 
   const pool = !deps.store && process.env.DATABASE_URL ? new Pool({connectionString:process.env.DATABASE_URL}) : undefined;
   if (pool) app.addHook('onClose', async()=>pool.end());
   const store = deps.store ?? (pool ? new PgStore(pool) : new TemplateService());
+  const corsOrigins = (process.env.CORS_ORIGINS ?? localOrigins).split(',').map(origin=>origin.trim()).filter(Boolean);
+  app.register(cors, {
+    origin: async (origin:string|undefined) => {
+      if (!origin) return false;
+      if (corsOrigins.includes(origin)) return true;
+      return store instanceof PgStore && (await store.frameOrigins()).includes(origin);
+    },
+    methods: ['GET', 'POST', 'PUT'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-API-Key'],
+  });
   const editor = registerEditor(app, store, render);
   app.setErrorHandler((err, req, reply) => {
     const e = err as Error & { statusCode?: number };
@@ -73,7 +79,7 @@ export function buildServer(deps: { store?: TemplateService | PgStore; render?: 
   // Used by your app (templateId + data) and by the editor's Preview button (inline template + data).
   app.post('/render', async (req, reply) => {
     if (store instanceof PgStore || editor.configured || process.env.NODE_ENV === 'production') {
-      const appId = editor.service(req);
+      const appId = await editor.service(req);
       const input = z.object({ templateId: z.string().min(1), companyId: z.string().min(1), data: z.record(z.unknown()) }).strict().safeParse(req.body);
       if (!input.success) fail(400, 'Expected templateId, companyId and data');
       const { templateId, companyId, data } = input.data;

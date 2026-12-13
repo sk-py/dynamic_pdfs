@@ -29,6 +29,8 @@ it.runIf(process.env.PDF_TEST_DATABASE_URL)('isolates company copies and applies
     await pool.query('CREATE SCHEMA '+schema);
     const migration = createRequire(import.meta.url)('../migrations/1797033600000_company-workspace.cjs');
     await migration.up({sql:(sql:string)=>pool.query(sql)});
+    const integrations = createRequire(import.meta.url)('../migrations/1797120000000_application-integrations.cjs');
+    await integrations.up({sql:(sql:string)=>pool.query(sql)});
     const admin = await login('MASTER_ADMIN');
     expect((await send('GET','/v1/admin/',admin)).statusCode).toBe(200);
     const post = async (path:string,payload:object) => {
@@ -50,6 +52,16 @@ it.runIf(process.env.PDF_TEST_DATABASE_URL)('isolates company copies and applies
     const grants='/v1/admin/grants';
     expect((await send('PUT','/v1/admin/authority',admin,{appId:'crm',authority:'4',role:'branch_admin'})).statusCode).toBe(200);
     const viewer=await login('4','42','east');
+    const newApp='/v1/admin/applications';
+    expect((await send('POST',newApp,viewer,{id:'sales',origins:[]})).statusCode).toBe(403);
+    await post(newApp,{id:'sales',origins:['https://sales.example.com']});
+    const policy=await send('GET','/v1/editor/frame-policy','');
+    expect(policy.headers['x-frame-origins']).toContain('https://sales.example.com');
+    const issued=await post(newApp+'/sales/key',{revoke:false});
+    const launchIdentity={companyId:'1',authorityId:'MASTER_ADMIN'};
+    expect((await send('POST','/v1/editor/launches',issued.key,launchIdentity)).statusCode).toBe(200);
+    await post(newApp+'/sales/key',{revoke:true});
+    expect((await send('POST','/v1/editor/launches',issued.key,launchIdentity)).statusCode).toBe(401);
     const path='/v1/templates/'+copy.id;
     expect((await send('GET',path,viewer)).json().canEdit).toBe(false);
     expect((await send('PUT',path,viewer,{...draft,revision:1})).statusCode).toBe(403);

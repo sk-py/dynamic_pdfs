@@ -1,5 +1,11 @@
 ﻿# Use the PDF workspace
 
+## Connect a host application
+
+Open **Administration ? Applications** as a master admin. Select an existing application or register a new ID. Enter the HTTPS addresses of its frontend applications, one origin per line, and save. New iframe loads use the saved list.
+
+Select **Generate service key** and copy the displayed key to the host backend team through your secure handoff channel. If you lose the key, use **Replace service key** and update the backend. **Revoke key** stops new backend calls with that key. You can manage company links and template grants separately.
+
 ## First company setup
 
 Suppose Northside uses CRM and HR. CRM calls the company `17` and HR calls it `804`. You can give each app a different invoice.

@@ -14,7 +14,7 @@ A host has two jobs. Its frontend opens the PDF workspace for a signed-in user. 
 | Verified user or branch ID | User `42`, branch `east` | Matching individual or branch grants |
 | Company copy ID and data mapping | Copy UUID and fields such as `jobNo` | Rendering the right record and layout |
 
-Configure the host's distinct key on both servers and register the company, map authorities, and assign the copy in the PDF workspace. A company-wide role grant works with company and authority alone. For a fourth application, extend the application's database seed with a migration and add its service-key lookup in `apps/render-api/src/editorApi.ts`. New companies in the three supported applications need only registration.
+In **Administration ? Applications**, select or register the application, save its HTTPS frontend origins and generate its backend service key. Store the key on the host backend. Then register the company, map authorities and assign a template copy. A company-wide role grant works with company and authority alone.
 
 ## 2. Implement the launch endpoint on the host backend
 
@@ -61,4 +61,4 @@ The React CRM uses its protected `/pdf-templates` page and existing Axios login 
 3. In the CRM checkout, run `npm run dev -- --port 5174 --strictPort`. Log in and open `/pdf-templates`. Use a registered company with a matching grant for an ordinary-user test.
 4. When Spring Boot implements the host launch endpoint with the same contract, set the CRM build variable `VITE_PDF_HOST_BASE_URL` to that backend's base URL. The iframe exchange stays the same.
 
-For another browser origin, set `VITE_HOST_ORIGINS` in the PDF editor build and update the web server's framing headers. Production routing is described in the [deployment guide](setup.md).
+For a local Vite server use `VITE_HOST_ORIGINS`. For the production Compose deployment manage origins in **Administration ? Applications**. [Production setup](production.md)

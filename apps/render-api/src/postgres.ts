@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from 'pg';
+import { legacyOrigins } from './integrations';
 import { fail, type Assignment, type Draft, type Principal } from './templateService';
 
 export type Grant = { kind:'role'|'user'; subject:string; branch:string; permission:'view'|'edit' };
@@ -55,9 +56,13 @@ export class PgStore {
     if (!(await this.get(p,id)).canEdit) fail(403,'Edit permission required');
     return fail(409,'Reopen the latest revision before saving');
   }
+  async frameOrigins():Promise<string[]> {
+    const result = await this.pool.query<{id:string;origins:string[]|null}>('SELECT id,origins FROM applications ORDER BY id');
+    return [...new Set(result.rows.flatMap(app=>app.origins ?? (app.id==='crm' ? legacyOrigins() : [])))];
+  }
   async adminData() {
     const queries = [
-      'SELECT id FROM applications ORDER BY id',
+      'SELECT id, origins, key_managed AS managed, key_hash IS NOT NULL AS active FROM applications ORDER BY id',
       'SELECT id,name FROM companies ORDER BY name',
       'SELECT id,company_id AS "companyId",app_id AS "appId",host_id AS "hostId" FROM application_companies ORDER BY app_id',
       'SELECT app_id AS "appId",authority,role FROM authority_roles ORDER BY app_id,authority',
@@ -66,7 +71,9 @@ export class PgStore {
       'SELECT template_id AS "templateId",kind,subject,branch,permission FROM template_grants ORDER BY template_id,subject'
     ];
     const [apps,companies,links,authorities,users,templates,grants] = await Promise.all(queries.map(async sql=>(await this.pool.query(sql)).rows));
-    return {apps,companies,links,authorities,users,templates,grants};
+    return {apps:apps.map(app=>({id:app.id, origins:app.origins ?? (app.id==='crm' ? legacyOrigins() : []),
+      active:app.active || (!app.managed && ['crm','hr','ecom'].includes(app.id) && !!process.env[app.id.toUpperCase()+'_SERVICE_KEY'])})),
+      companies,links,authorities,users,templates,grants};
   }
   async company(name:string, links:{appId:string;hostId:string}[], id?:string) {
     return this.transaction(async c => {

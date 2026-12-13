@@ -12,5 +12,4 @@ RUN npm run build -w apps/editor
 FROM nginx:1.28-alpine
 COPY --from=build /workspace/apps/editor/dist /usr/share/nginx/html
 COPY deploy/web.conf /etc/nginx/conf.d/default.conf
-COPY --chmod=755 deploy/configure-web.sh /docker-entrypoint.d/40-configure-web.sh
 EXPOSE 8080

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { PgStore, roles } from './postgres';
+import { registerIntegrations } from './integrations';
 import { fail, type Principal } from './templateService';
 
 const field=z.string().trim().min(1).max(200);
@@ -15,6 +16,7 @@ export function registerAdmin(app:FastifyInstance, db:PgStore, principal:(req:Fa
   app.register(async api=>{
     api.addHook('onRequest',async req=>{if ((await principal(req)).role!=='master_admin') fail(403,'Master admin required');});
     api.get('/',async()=>db.adminData());
+    registerIntegrations(api,db);
     api.post('/companies',async req=>{
       const d=company.parse(req.body);
       return db.company(d.name,d.links,d.id);

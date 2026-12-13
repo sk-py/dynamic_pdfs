@@ -7,8 +7,6 @@ services:
   web:
     image: ${IMAGE_PREFIX:-ghcr.io/sk-py/dynamic_pdfs}/web:${PDF_VERSION:?Set PDF_VERSION}
     restart: unless-stopped
-    environment:
-      HOST_ORIGINS: ${HOST_ORIGINS:?Set permitted iframe origins}
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
     depends_on:
@@ -28,6 +26,7 @@ services:
     environment:
       <<: *database
       EDITOR_URL: https://documents.actifyzone.com/embed
+      HOST_ORIGINS: ${HOST_ORIGINS:-}
       GOTENBERG_URL: http://gotenberg:3000
       CRM_SERVICE_KEY: ${CRM_SERVICE_KEY:-}
       HR_SERVICE_KEY: ${HR_SERVICE_KEY:-}

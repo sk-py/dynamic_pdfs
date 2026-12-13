@@ -88,6 +88,8 @@ These endpoints require PostgreSQL and a master-admin editor session. Use **GET 
 
 The following examples walk through registering a company and assigning a copy. Replace `LINK_UUID` with the actual link ID from the catalog.
 
+Master admins can register a host with `POST /v1/admin/applications` and body `{"id":"sales","origins":["https://sales.example.com"]}`. Replace its origin list with `PUT /v1/admin/applications/sales/origins` and body `{"origins":[]}` (an empty list clears that application's origins). Issue or replace a service credential with `POST /v1/admin/applications/sales/key` and body `{"revoke":false}`. The response contains a one-time `key`. Send `{"revoke":true}` on the same route to invalidate it.
+
 1. **POST /v1/admin/companies** creates a company and its links. To edit a company, include its internal `id` and send the complete set of links to keep. At least one link is required. Returns `{"id":"COMPANY_UUID"}`.
 
    ```json
