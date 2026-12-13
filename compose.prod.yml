@@ -26,6 +26,7 @@ services:
     environment:
       <<: *database
       EDITOR_URL: https://documents.actifyzone.com/embed
+      MASTER_ADMIN_PASSWORD: ${MASTER_ADMIN_PASSWORD:-}
       HOST_ORIGINS: ${HOST_ORIGINS:-}
       GOTENBERG_URL: http://gotenberg:3000
       CRM_SERVICE_KEY: ${CRM_SERVICE_KEY:-}

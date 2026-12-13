@@ -32,6 +32,27 @@ it.runIf(process.env.PDF_TEST_DATABASE_URL)('isolates company copies and applies
     const integrations = createRequire(import.meta.url)('../migrations/1797120000000_application-integrations.cjs');
     await integrations.up({sql:(sql:string)=>pool.query(sql)});
     const admin = await login('MASTER_ADMIN');
+    const accountsMigration = createRequire(import.meta.url)('../migrations/1797292800000_master_admin_accounts.cjs');
+    await accountsMigration.up({sql:(sql:string)=>pool.query(sql)});
+    const passwordLogin = (username:string,password:string) => send('POST','/v1/editor/login','',{username,password});
+    vi.stubEnv('MASTER_ADMIN_PASSWORD','');
+    expect((await passwordLogin('admin','unset')).statusCode).toBe(401);
+    vi.stubEnv('MASTER_ADMIN_PASSWORD','test-initial-password');
+    const initial = await passwordLogin('Admin','test-initial-password');
+    expect(initial.statusCode).toBe(200);
+    const owner = initial.json().token;
+    const accounts = '/v1/admin/accounts/';
+    expect((await send('GET',accounts,admin)).statusCode).toBe(403);
+    const account = {username:'Developer2',password:'another-test-password'};
+    expect((await send('POST',accounts,owner,account)).statusCode).toBe(201);
+    expect((await send('POST',accounts,owner,account)).statusCode).toBe(409);
+    expect((await send('GET',accounts,owner)).json()).toEqual([{username:'developer2'}]);
+    expect((await passwordLogin('developer2','wrong')).statusCode).toBe(401);
+    const additional = await passwordLogin('developer2',account.password);
+    expect(additional.json()).toMatchObject({role:'master_admin',localAdmin:true});
+    expect((await send('GET','/v1/admin/',additional.json().token)).statusCode).toBe(200);
+    expect((await send('POST','/v1/editor/logout',additional.json().token)).statusCode).toBe(204);
+    expect((await send('GET',accounts,additional.json().token)).statusCode).toBe(401);
     expect((await send('GET','/v1/admin/',admin)).statusCode).toBe(200);
     const post = async (path:string,payload:object) => {
       const res=await send('POST',path,admin,payload);expect(res.statusCode,res.body).toBe(200);return res.json();

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { PgStore, roles } from './postgres';
 import { registerIntegrations } from './integrations';
+import { registerAccountManagement } from './masterAdmins';
 import { fail, type Principal } from './templateService';
 
 const field=z.string().trim().min(1).max(200);
@@ -17,6 +18,12 @@ export function registerAdmin(app:FastifyInstance, db:PgStore, principal:(req:Fa
     api.addHook('onRequest',async req=>{if ((await principal(req)).role!=='master_admin') fail(403,'Master admin required');});
     api.get('/',async()=>db.adminData());
     registerIntegrations(api,db);
+    api.register(async accounts=>{
+      accounts.addHook('onRequest',async req=>{
+        if (!(await principal(req)).localAdmin) fail(403,'Sign in with a PDF master-admin account');
+      });
+      registerAccountManagement(accounts,db);
+    },{prefix:'/accounts'});
     api.post('/companies',async req=>{
       const d=company.parse(req.body);
       return db.company(d.name,d.links,d.id);

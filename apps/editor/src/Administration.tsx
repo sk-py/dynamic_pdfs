@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApplicationSettings, type HostApplication } from './ApplicationSettings';
+import { MasterAdminAccounts } from './MasterAdminAccounts';
 import { request, type Session } from './api/client';
 
 type Link = {id:string;companyId:string;appId:string;hostId:string};
@@ -112,8 +113,8 @@ export function Administration({session,close}:{session:Session;close:()=>void})
     catch(e){setStatus((e as Error).message);}finally{setBusy(false);}
   };
   return <main className="library admin"><button onClick={close}>Back to library</button><h1>Administration</h1>
-    <nav>{['Applications','Companies','Role mappings','Template assignments'].map(t=><button aria-pressed={t===tab} key={t} onClick={()=>{setTab(t);setStatus('');}}>{t}</button>)}</nav>
-    {data && <fieldset disabled={busy} className="admin-panel">{tab==='Applications'?<ApplicationSettings apps={data.apps} token={session.token} reload={load}/>:tab==='Companies'?<Companies data={data} mutate={mutate}/>:tab==='Role mappings'?<Mappings data={data} mutate={mutate}/>:<Copies data={data} mutate={mutate}/>}</fieldset>}
+    <nav>{['Applications','Companies','Role mappings','Template assignments',...(session.localAdmin ? ['Master admins'] : [])].map(t=><button aria-pressed={t===tab} key={t} onClick={()=>{setTab(t);setStatus('');}}>{t}</button>)}</nav>
+    {data && <fieldset disabled={busy} className="admin-panel">{tab==='Master admins' && session.localAdmin ? <MasterAdminAccounts token={session.token}/> : tab==='Applications'?<ApplicationSettings apps={data.apps} token={session.token} reload={load}/>:tab==='Companies'?<Companies data={data} mutate={mutate}/>:tab==='Role mappings'?<Mappings data={data} mutate={mutate}/>:<Copies data={data} mutate={mutate}/>}</fieldset>}
     <p role="status">{status || (!data?'Loading administration…':'')}</p>
   </main>;
 }

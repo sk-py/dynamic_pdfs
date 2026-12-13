@@ -1,5 +1,6 @@
 import { PgStore } from './postgres';
 import { registerAdmin } from './adminApi';
+import { registerPasswordLogin } from './masterAdmins';
 import { digest } from './integrations';
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -66,7 +67,7 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     return reply.header('Cache-Control','no-store').header('X-Frame-Origins',permitted.join(','))
       .header('X-Frame-Policy','frame-ancestors '+(permitted.join(' ') || "'none'")).send({});
   });
-  const resolve = async (p:Principal) => store instanceof PgStore ? store.resolve(p) : p;
+  const resolve = async (p:Principal) => store instanceof PgStore && !p.localAdmin ? store.resolve(p) : p;
   const principal = async (req: FastifyRequest) => {
     const session = tokens.get(bearer(req));
     if (!session || session.launch || session.expires <= Date.now()) fail(401, 'Open the editor again to renew your session');
@@ -161,6 +162,17 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     const value = parse(z.object({ template: definition, data: z.record(z.unknown()) }), req.body);
     return reply.type('application/pdf').send(Buffer.from(await render(value.template, value.data)));
   });
-  if (store instanceof PgStore) registerAdmin(app,store,principal);
+  app.post('/v1/editor/logout', async (req,reply) => {
+    const key = bearer(req);
+    if (!tokens.get(key)?.launch) tokens.delete(key);
+    return reply.code(204).send();
+  });
+  if (store instanceof PgStore) {
+    registerPasswordLogin(app,store,name=>{
+      const p:Principal = {appId:'pdf',companyId:'',userId:name,role:'master_admin',localAdmin:true};
+      return {...p,companyWorkspace:true,token:issue(p,false)};
+    });
+    registerAdmin(app,store,principal);
+  }
   return { service, configured: store instanceof PgStore || hosts.size > 0 };
 }

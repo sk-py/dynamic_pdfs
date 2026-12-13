@@ -14,6 +14,8 @@ Paths below are relative to Fastify (locally `http://127.0.0.1:4000`). Send JSON
 
 ## Launch and session
 
+For standalone password login, send `POST /v1/editor/login` with `{"username":"admin","password":"<your password>"}`. A successful response includes an editor session `token` for Bearer authentication. To sign out, send `POST /v1/editor/logout` with that token. With a password-authenticated master-admin session, use `GET /v1/admin/accounts/` to list additional usernames or `POST /v1/admin/accounts/` with a username and password to create another master admin. The reserved `admin` password is managed through `MASTER_ADMIN_PASSWORD` on the VM.
+
 **POST /v1/editor/launches** — Call from the host backend using its service key.
 
 ```json

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Administration } from './Administration';
+import { MasterAdminLogin } from './MasterAdminLogin';
 import { PayloadDialog } from './components/PayloadDialog';
 import { TemplateEditor } from './TemplateEditor';
 import { request, type Entry, type Session } from './api/client';
@@ -17,8 +18,13 @@ export function App() {
   const [query, setQuery] = useState('');
   const filtered = rows?.filter(row => (row.name + ' ' + row.id).toLowerCase().includes(query.trim().toLowerCase()));
   const [error, setError] = useState('');
-  const [code, setCode] = useState('');
   const embedded = window.parent !== window;
+  async function signOut() {
+    try {
+      await request('/v1/editor/logout',session!.token,'POST');
+      window.location.replace('/login');
+    } catch (e) { setError((e as Error).message); }
+  }
   async function connect(launchCode: string) {
     setError('');
     try { setSession(await (await request('/v1/editor/session', '', 'POST', { launchCode })).json()); }
@@ -60,15 +66,20 @@ export function App() {
     try { setError(''); setEntry(await (await request('/v1/templates/' + id, session!.token)).json()); }
     catch (e) { setError((e as Error).message); }
   }
+  if (!session && !embedded) return <main className="library standalone-login">
+    <MasterAdminLogin signedIn={setSession} connect={connect}/>
+    {error && <p role="alert">{error}</p>}
+  </main>;
   if (session?.companyWorkspace && session.role==='master_admin' && admin) return <Administration session={session} close={()=>setAdmin(false)}/>;
   if (session && entry) return <TemplateEditor entry={entry} session={session} close={() => { setRows(undefined); setEntry(undefined); }}/>;
   return <main className="library">
     <header><h1>Template library</h1>
     <div className="row-actions">{session?.companyWorkspace && session.role==='master_admin' && <button onClick={()=>setAdmin(true)}>Administration</button>}
+    {session?.localAdmin && <button onClick={()=>void signOut()}>Sign out</button>}
     {session && (!session.companyWorkspace || session.role==='master_admin') && <button className="primary"  onClick={() => setEntry({name:'Untitled template', sample:{},
       template:{body:{type:'doc',content:[{type:'paragraph'}]}}})}>Create template</button>}</div></header>
     {session ? <>
-      <p>{session.appId.toUpperCase()} · Company {session.companyId} · {session.role === 'master_admin' ? 'Master admin' : 'Assigned templates'}</p>
+      <p>{session.localAdmin ? session.userId : <>{session.appId.toUpperCase()} · Company {session.companyId} · {session.role === 'master_admin' ? 'Master admin' : 'Assigned templates'}</>}</p>
       <div className="list-tools"><h2>Templates <small>{rows?.length}</small></h2>
         <input type="search" aria-label="Search templates" placeholder="Search by name or ID" value={query} onChange={e => setQuery(e.target.value)}/></div>
       <div className="list-panel">{filtered?.length ? filtered.map(row => <article className="template-row" key={row.id}>
@@ -86,9 +97,7 @@ export function App() {
         </div>}
       </article>) : <p>{!rows ? 'Loading templates...' : rows.length ? 'No matching templates.' : 'No templates assigned yet.'}</p>}</div>
       {selected && <PayloadDialog name={selected.name} path={selected.payloadPath} token={session.token} close={() => setSelected(undefined)}/>}
-    </> : embedded ? <p>Connecting to your application…</p> : <form onSubmit={e => {e.preventDefault(); void connect(code.trim());}}>
-      <label>Launch code<input required value={code} onChange={e => setCode(e.target.value)} autoComplete="off"/></label>
-      <button className="primary">Open library</button></form>}
+    </> : <p>Connecting to your application…</p>}
     {error && <p role="alert" className="error">{error}</p>}
   </main>;
 }

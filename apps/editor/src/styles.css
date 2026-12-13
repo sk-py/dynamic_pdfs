@@ -69,6 +69,11 @@ button.primary,button.primary:hover:not(:disabled) { background:#181818; color:w
 ::selection { background:#d5d5d5; color:#111; }
 .library { max-width:1060px; margin:0 auto; padding:clamp(24px,6vw,76px) clamp(16px,4vw,48px); }
 .library > header { border:0; gap:16px; flex-wrap:wrap; }
+.library.standalone-login { max-width:490px; margin:7vh auto; }
+.login-card { padding:28px; border:1px solid #ddd; border-radius:12px; background:#fff; }
+.library .login-card h1 { font-size:26px; }
+.login-card details { margin-top:20px; }
+.login-card summary { cursor:pointer; }
 .library h1 { font-size:clamp(28px,4vw,42px); font-weight:600; margin:0; }
 .library > p, .template-row small, .template-info code, dialog small { color:#666; font-size:13px; }
 .list-tools,.preview-bar,dialog footer,.row-actions { display:flex; align-items:center; gap:8px; }

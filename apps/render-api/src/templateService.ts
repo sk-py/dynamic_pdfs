@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { TemplateDef } from '@pdf-templates/schema';
 
 export type Assignment = { appId: string; companyId: string; userId: string };
-export type Principal = Assignment & { authority?:string; branchId?:string; role: 'user' | 'master_admin' | 'group_admin' | 'company_admin' | 'branch_admin' };
+export type Principal = Assignment & { localAdmin?:true; authority?:string; branchId?:string; role: 'user' | 'master_admin' | 'group_admin' | 'company_admin' | 'branch_admin' };
 export type Draft = { name: string; template: TemplateDef; sample: Record<string, unknown> };
 type Entry = Draft & { id: string; revision: number; assignments: Assignment[] };
 
