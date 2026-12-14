@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { GAP_CSS, TABLE_BORDER_CSS, DEFAULT_MARGINS_MM, type PageSettings } from '@pdf-templates/schema';
+import { ELEMENT_BORDER_CSS, GAP_CSS, TABLE_BORDER_CSS, DEFAULT_MARGINS_MM, type PageSettings } from '@pdf-templates/schema';
 
 const PAGE_SIZES_IN = { A4: { w: 8.27, h: 11.69 }, Letter: { w: 8.5, h: 11 } } as const;
 
@@ -63,10 +63,11 @@ function sectionTableStyles(scope: string): string {
   ${scope} th{background:transparent}`;
 }
 
-export function buildBodyDocument(innerHtml: string): string {
+export function buildBodyDocument(innerHtml: string, bodyBorder = false): string {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;padding:0}
   body{font-family:${FONT_STACK};font-size:11px;line-height:1.25;color:#111}
+  ${bodyBorder ? 'body::after{content:"";position:fixed;inset:0;border:1px solid #222;pointer-events:none}' : ''}
   p{margin:0 0 .25em;white-space:pre-wrap}
   .watermark{position:fixed;top:50%;left:50%;width:85%;text-align:center;transform:translate(-50%,-50%) rotate(-32deg);font-size:52px;font-weight:bold;z-index:10;color:rgba(60,60,60,.22);-webkit-print-color-adjust:exact;overflow-wrap:anywhere;pointer-events:none}
   header,footer{break-inside:avoid}
@@ -78,7 +79,7 @@ export function buildBodyDocument(innerHtml: string): string {
   th,td{border:1px solid #9ca3af;padding:2px 4px;text-align:left;vertical-align:top;line-height:1.2}
   th{background:#f1f5f9}
   ${sectionTableStyles(':is(header,footer)')}
-  ${TABLE_BORDER_CSS}
+  ${TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}
   thead{display:table-header-group}
   tr{break-inside:avoid}
   img{max-width:100%;height:auto}
@@ -92,7 +93,7 @@ export function buildHeaderFooterDocument(innerHtml: string, margins = DEFAULT_M
   body{font-family:${FONT_STACK};font-size:9px;color:#444;width:100%;padding:0 ${margins.right}mm 0 ${margins.left}mm;box-sizing:border-box}
   p{margin:0;white-space:pre-wrap}
   ${sectionTableStyles('body')}
-  ${TABLE_BORDER_CSS}
+  ${TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}
   img{display:block;max-width:160px;height:auto}
   img[width]{max-width:100%}
   table td:nth-child(2) p:first-child{font-size:16px;font-weight:700;color:#111}

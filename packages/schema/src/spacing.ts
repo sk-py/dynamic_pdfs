@@ -1,8 +1,22 @@
-import { Extension } from '@tiptap/core';
+import { Extension, Mark } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 export const GAP_SIZES = [0, 2, 4, 8, 12, 16, 24, 32, 48, 64];
+export const ELEMENT_BORDER_CSS = '[data-element-border]{outline:1px solid #222;outline-offset:-1px}table[data-element-padding]{border-collapse:separate;border-spacing:0}.tableWrapper[data-element-padding]>table[data-element-padding]{padding:0!important}' +
+  GAP_SIZES.map(px => `[data-element-padding="${px}"],tr[data-element-padding="${px}"]>:is(td,th):not([data-element-padding]){padding:${px}px!important}`).join('');
+export const TextBorder = Mark.create({
+  name:'textBorder',
+  parseHTML:() => [{tag:'span[data-text-border]'}],
+  renderHTML:() => ['span',{'data-text-border':'','data-element-border':''},0],
+});
+export const TextPadding = Mark.create({
+  name:'textPadding',
+  addAttributes:()=>({px:{default:0,parseHTML:el=>Number(el.dataset.elementPadding),
+    renderHTML:attrs=>GAP_SIZES.includes(attrs.px) ? {'data-element-padding':attrs.px} : {}}}),
+  parseHTML:()=>[{tag:'span[data-element-padding]'}],
+  renderHTML:({HTMLAttributes})=>['span',HTMLAttributes,0],
+});
 export const TABLE_BORDER_CSS = ['hidden','visible'].map(mode =>
   `:is(table[data-borders="${mode}"],.tableWrapper[data-borders="${mode}"]>table)>:is(tbody,thead,tfoot)>tr>:is(th,td){border:${mode === 'hidden' ? '0' : '1px solid #9ca3af'}!important}`
 ).join('');
@@ -21,7 +35,12 @@ export const BlockSpacing = Extension.create({
     }, { types:['table','dynamicMatrixTable'], attributes:{
       borders:{ default:null, parseHTML:el=>el.getAttribute('data-borders'),
         renderHTML:attrs=>['hidden','visible'].includes(attrs.borders) ? {'data-borders':attrs.borders} : {} }
-    }}];
+    }}, { types:['paragraph','heading','image','table','tableRow','tableHeader','tableCell','dynamicMatrixTable','bulletList','orderedList','listItem','blockquote','codeBlock','horizontalRule'],
+      attributes:{elementBorder:{default:false, parseHTML:el=>el.hasAttribute('data-element-border'),
+        renderHTML:attrs=>attrs.elementBorder === true ? {'data-element-border':''} : {}},
+        elementPadding:{default:null,parseHTML:el=>el.hasAttribute('data-element-padding') ? Number(el.dataset.elementPadding) : null,
+          renderHTML:attrs=>GAP_SIZES.includes(attrs.elementPadding) ? {'data-element-padding':attrs.elementPadding} : {}}}
+    }];
   },
   addProseMirrorPlugins() {
     // Resizable tables have an editor-only wrapper. Apply the gap to its outer DOM.
@@ -30,6 +49,8 @@ export const BlockSpacing = Extension.create({
       state.doc.descendants((node, pos) => {
         if (node.type.name === 'table') {
           const attrs:Record<string,string> = {};
+          if (node.attrs.elementBorder) attrs['data-element-border'] = '';
+          if (GAP_SIZES.includes(node.attrs.elementPadding)) attrs['data-element-padding'] = String(node.attrs.elementPadding);
           if (GAP_SIZES.includes(node.attrs.gapAfter)) attrs['data-gap-after'] = String(node.attrs.gapAfter);
           if (node.attrs.borders) attrs['data-borders'] = node.attrs.borders;
           if (Object.keys(attrs).length) decorations.push(Decoration.node(pos, pos + node.nodeSize, attrs));

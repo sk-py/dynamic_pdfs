@@ -3,6 +3,7 @@ import {
   SAFE_FONT_SIZE_REGEX,
   SAFE_HEX_COLOR_REGEX,
   SAFE_KEY_REGEX,
+  IMAGE_LABEL_PLACEMENTS,
   createExtensions,
   type JSONNode,
 } from '@pdf-templates/schema';
@@ -55,7 +56,7 @@ const textNode = (text: string): JSONNode[] => (text.length > 0 ? [{ type: 'text
 
 const imageSourcePattern = /^(https?:\/\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i;
 
-type MatrixColumn = { key: string; label: string; type?: string; imageWidth?: number; imageHeight?: number; imagePlacement?: string };
+type MatrixColumn = { key: string; label: string; type?: string; imageWidth?: number; imageHeight?: number; imagePlacement?: string; imageLabel?: string; imageLabelPlacement?: string };
 
 function imageDimension(value: unknown, max: number) {
   if (typeof value === 'number' && Number.isFinite(value)) return Math.max(1, Math.min(max, Math.round(value)));
@@ -65,16 +66,31 @@ function imagePlacement(value: unknown) {
   if (value === 'left' || value === 'center' || value === 'right') return value;
 }
 
-function matrixCell(value: unknown, column: MatrixColumn, row: unknown): JSONNode {
-  if (column?.type !== 'image') return { type: 'paragraph', content: textNode(value == null ? '' : String(value)) };
-  if (typeof value === 'string' && imageSourcePattern.test(value)) {
-    const overrides = isPlainObject(row) ? row : {};
+function labelPlacement(value: unknown) {
+  if (typeof value === 'string' && IMAGE_LABEL_PLACEMENTS.includes(value)) return value;
+}
+
+function matrixCell(value: unknown, column: MatrixColumn, row: unknown): JSONNode[] {
+  if (column?.type !== 'image') return [{ type: 'paragraph', content: textNode(value == null ? '' : String(value)) }];
+  const overrides = isPlainObject(row) ? row : {};
+  const cell = isPlainObject(value) ? value : {};
+  const src = isPlainObject(value) ? cell.src : value;
+  const align = imagePlacement(overrides.imagePlacement) ?? imagePlacement(column.imagePlacement);
+  const content: JSONNode[] = [];
+  if (typeof src === 'string' && imageSourcePattern.test(src)) {
     const height = imageDimension(overrides.imageHeight, 1200) ?? imageDimension(column.imageHeight, 1200);
     const width = imageDimension(overrides.imageWidth, 680) ?? imageDimension(column.imageWidth, 680);
-    const align = imagePlacement(overrides.imagePlacement) ?? imagePlacement(column.imagePlacement);
-    return { type: 'image', attrs: { src: value, width: width ?? (height ? null : 80), matrixHeight: height, align } };
+    content.push({ type: 'image', attrs: { src, width: width ?? (height ? null : 80), matrixHeight: height, align } });
   }
-  return { type: 'paragraph' };
+  const label = [cell.imageLabel, overrides.imageLabel, column.imageLabel].find(v => typeof v === 'string');
+  if (label?.trim()) {
+    const position = labelPlacement(cell.imageLabelPlacement) ?? labelPlacement(overrides.imageLabelPlacement) ?? labelPlacement(column.imageLabelPlacement) ?? 'bottom';
+    const [side, captionAlign] = position.split('-');
+    const caption = { type:'paragraph', attrs:{textAlign:captionAlign ?? align}, content:textNode(label) };
+    if (side === 'top') content.unshift(caption);
+    else content.push(caption);
+  }
+  return content.length ? content : [{type:'paragraph'}];
 }
 
 function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode | null {
@@ -109,14 +125,14 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
       return {
         type: 'tableCell',
         attrs: { style: `font-size: ${fontSize};` },
-        content: [matrixCell(raw, col, row)],
+        content: matrixCell(raw, col, row),
       };
     }),
   }));
 
   const content = node.attrs?.withHeader === false ? bodyRows : [headerRow, ...bodyRows];
   if (!content.length) return null;
-  return { type:'table', attrs:{gapAfter:node.attrs?.gapAfter, borders:node.attrs?.borders}, content };
+  return { type:'table', attrs:{gapAfter:node.attrs?.gapAfter, borders:node.attrs?.borders, elementBorder:node.attrs?.elementBorder, elementPadding:node.attrs?.elementPadding}, content };
 }
 
 function walk(nodes: JSONNode[], root: Record<string, any>, scope: unknown, depth: number): JSONNode[] {

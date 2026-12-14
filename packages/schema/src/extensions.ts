@@ -1,4 +1,4 @@
-import { BlockSpacing } from './spacing';
+import { BlockSpacing, TextBorder, TextPadding } from './spacing';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Image } from '@tiptap/extension-image';
 import { Table } from '@tiptap/extension-table';
@@ -22,6 +22,8 @@ export function createExtensions(opts: { resizableTables?: boolean; imageView?: 
     TextStyle, FontFamily, FontSize, Color,
     Highlight.configure({ multicolor: true }),
     BlockSpacing,
+    TextBorder,
+    TextPadding,
     opts.imageView ? image.extend({addNodeView: () => opts.imageView!}) : image,
     Table.configure({ resizable: !!opts.resizableTables }),
     withRepeatKey(TableRow),

@@ -11,6 +11,8 @@ export type JSONNode = {
 export const DEFAULT_WATERMARK = { opacity: 22, tilt: -32, size: 52, color: '#3c3c3c' };
 
 export type PageSettings = {
+  bodyBorder?: boolean;
+  pageFrame?: { marginMm:number; paddingMm:number; widthPt:number };
   repeatHeader?: boolean;
   repeatFooter?: boolean;
   numbering?: 'off' | 'number' | 'page' | 'pageNo' | 'total';

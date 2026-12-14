@@ -63,7 +63,7 @@ Set image options directly on a row to override that column's defaults for every
     "columns": [{"key":"photo","label":"Photo","type":"image","imageWidth":160,"imagePlacement":"center"}],
     "rows": [
       {"photo":"https://assets.example.com/front.jpg"},
-      {"photo":"https://assets.example.com/detail.jpg","imageHeight":90,"imagePlacement":"right"}
+      {"photo":"https://assets.example.com/detail.jpg","imageHeight":90,"imagePlacement":"right","imageLabel":"Valve detail","imageLabelPlacement":"top"}
     ]
   }
 }
@@ -72,6 +72,8 @@ Set image options directly on a row to override that column's defaults for every
 The [DU Breakdown create payload](examples/du-breakdown.create.json) demonstrates a report with request-defined columns, rows and image URLs. Post the file to `/api/v1/templates` using a master-admin editor session, then assign a company copy. For `/api/render`, send the company copy ID, host company ID and the contents of `sample` as `data`. Send extra photo-only rows when a finding has multiple pictures. Use an empty cell for a missing photo, and omit a table's data key to omit the whole table.
 
 ### Images and page layout
+
+Keep the image URL as a string in the row. Add `imageLabel` and `imageLabelPlacement` alongside it, or set defaults on the image column. For example, a row can be `{"part":"Keypad assembly","image":"https://assets.example.com/keypad.jpg","imageLabel":"Front view","imageLabelPlacement":"top-right"}`. Use `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, or `bottom-right`. The shorter `top` and `bottom` values follow the image alignment. The default is `bottom`. An empty row label hides a column caption. In **Sample data**, press **Ctrl+Space** inside a row or column for property suggestions, or inside a placement value for supported options.
 
 - Select text and open **Text style** to choose a font, size, colour, highlight, underline, strikethrough, or link.
 - Toggle **Show margin guides** to see the content boundary while editing. The guides follow the margins under **Page layout** and appear only in the editor. Use **Preview PDF** to check page breaks.

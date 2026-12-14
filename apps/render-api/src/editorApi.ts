@@ -21,7 +21,8 @@ const margin = z.number().min(0).max(100);
 export const definition = z.object({
   body: doc, header: doc.optional(), footer: doc.optional(),
   page: z.object({ size: z.enum(['A4','Letter']).optional(), orientation: z.enum(['portrait','landscape']).optional(),
-    repeatHeader: z.boolean().optional(), repeatFooter: z.boolean().optional(),
+    pageFrame:z.object({marginMm:z.number().min(0).max(20),paddingMm:z.number().min(0).max(20),widthPt:z.number().min(0.5).max(4)}).optional(),
+    bodyBorder: z.boolean().optional(), repeatHeader: z.boolean().optional(), repeatFooter: z.boolean().optional(),
     numbering: z.enum(['off','number','page','pageNo','total']).optional(),
     numberPosition: z.enum(['header','footer']).optional(), numberAlign: z.enum(['left','center','right']).optional(),
     watermarkStyle: z.object({
