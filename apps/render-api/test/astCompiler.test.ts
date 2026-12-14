@@ -136,7 +136,27 @@ describe('matrix table', () => {
     for (const value of ['width="140"', 'height: 90px', 'data-align="right"']) expect(images[0]).toContain(value);
     for (const value of ['width="70"', 'height: 50px', 'data-align="center"']) expect(images[1]).toContain(value);
   });
+  it.each(['top','bottom'].flatMap(side=>['left','center','right'].map(align=>({side,align}))))(
+    'places a flat row caption at $side-$align independently of the image', ({side,align}) => {
+      const html = renderDocToHtml(matrixDoc(), {m:{
+        columns:[{key:'image',type:'image',imagePlacement:'center',imageLabelPlacement:'bottom-left'}],
+        rows:[{image:'https://assets.example.com/image.jpg',imageLabel:'Keypad',imageLabelPlacement:side+'-'+align}]
+      }});
+      expect(html).toContain('text-align: '+align);
+      expect(html).toContain('data-align="center"');
+      expect(html.indexOf('Keypad') < html.indexOf('<img')).toBe(side === 'top');
+    }
+  );
   it('builds header + body from API columns and rows', () => {
+    const src = 'https://assets.example.com/part.jpg';
+    const labeled = renderDocToHtml(matrixDoc(), {m:{
+      columns:[{key:'photo',type:'image',imageLabel:'Default'}],
+      rows:[{photo:src},{photo:{src,imageLabel:'<Detail>'},imageLabelPlacement:'top'}, {photo:null,imageLabel:'Pending'}]
+    }});
+    expect(labeled).toMatch(/<img[^>]*><p>Default<\/p><\/td>/);
+    expect(labeled).toMatch(/<p>&lt;Detail&gt;<\/p><img[^>]*><\/td>/);
+    expect(labeled).toContain('<p>Pending</p></td>');
+    expect(renderDocToHtml(matrixDoc({elementBorder:true,borders:'hidden'}),data)).toMatch(/<table[^>]*data-element-border/);
     const html = renderDocToHtml(matrixDoc({ headerBg: '#eee', fontSize: '9px' }), data);
     expect(html).toContain('<th style="background-color: #eee; font-size: 9px;"><p>A</p></th>');
     expect(html).toContain('<td style="font-size: 9px;"><p>1</p></td>');

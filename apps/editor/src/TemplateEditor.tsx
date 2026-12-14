@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { DEFAULT_WATERMARK, GAP_CSS, GAP_SIZES, TABLE_BORDER_CSS, DEFAULT_MARGINS_MM, IMAGE_SIZE_WIDTHS, SAFE_KEY_REGEX, createExtensions, type PageSettings, type TemplateDef } from '@pdf-templates/schema';
 import { DOMSerializer, type Node as DocumentNode } from '@tiptap/pm/model';
 import { TextTools } from './components/TextTools';
+import { ELEMENT_BORDER_CSS } from '@pdf-templates/schema';
+import { NodeSelection } from '@tiptap/pm/state';
 import { ImageUploadButton } from './components/ImageUploadButton';
 import { addSampleVariable } from './sampleData';
 import { request, type Entry, type Session } from './api/client';
+
+const SamplePayloadEditor = lazy(() => import('./components/SamplePayloadEditor'));
 
 function imageView(node: DocumentNode) {
   const binding = /^\{\{([^{}]+)\}\}$/.exec(node.attrs.src);
   if (!binding) return { dom: DOMSerializer.fromSchema(node.type.schema).serializeNode(node) as HTMLElement };
   const dom = document.createElement('span');
   dom.className = 'bound-image';
+  if (node.attrs.elementBorder) dom.dataset.elementBorder = '';
+  if (GAP_SIZES.includes(node.attrs.elementPadding)) dom.dataset.elementPadding = String(node.attrs.elementPadding);
   dom.textContent = 'Image · ' + binding[1];
   dom.style.width = (Number(node.attrs.width) || IMAGE_SIZE_WIDTHS.medium) + 'px';
   if (node.attrs.align !== 'left') dom.style.marginLeft = node.attrs.align ? 'auto' : '0';
@@ -28,10 +34,14 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     appId: session.appId, companyId: session.companyId, userId: session.userId
   }]);
   const [dataText, setDataText] = useState(JSON.stringify(entry.sample, null, 2));
+  const [loadSampleEditor, setLoadSampleEditor] = useState(false);
   const [page, setPage] = useState<PageSettings>(entry.template.page ?? {});
   const watermarkStyle = { ...DEFAULT_WATERMARK, ...page.watermarkStyle };
   const margins = page.marginsMm ?? DEFAULT_MARGINS_MM;
   const [showMargins, setShowMargins] = useState(false);
+  const [elementChoice,setElementChoice] = useState('');
+  const frame = page.pageFrame;
+  const frameInset = frame ? frame.marginMm + frame.paddingMm + frame.widthPt*25.4/72 : 0;
   const [withHeader, setWithHeader] = useState(true);
   const [field, setField] = useState<'variable'|'matrix'|'repeat'|'url'|'image'|null>(null);
   const [fieldValue, setFieldValue] = useState('');
@@ -69,9 +79,23 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
 
 
   const { doc, selection } = editor.state;
+  const borderTargets = [];
+  if (selection instanceof NodeSelection) borderTargets.push({node:selection.node, pos:selection.from});
+  for (let depth = selection.$from.depth; depth > 0; depth--) {
+    borderTargets.push({node:selection.$from.node(depth), pos:selection.$from.before(depth)});
+  }
   const index = selection.$from.index(0);
   const blockPos = selection.$from.depth ? selection.$from.before(1) : selection.from;
   const previousPos = index > 0 ? blockPos - doc.child(index - 1).nodeSize : null;
+  const elements = borderTargets.filter(({node}) => 'elementBorder' in node.attrs);
+  const choiceKey = (pos:number) => [part,selection.from,selection.to,pos].join('/');
+  const target = elements.find(({pos}) => choiceKey(pos) === elementChoice) ?? elements[0];
+  function formatElement(attribute:string,value:boolean|number|null) {
+    if (!editor || !target) return;
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(target.pos,attribute,value));
+    layoutVersion.current++;
+    setPdfUrl(null);
+  }
   function spacingControl(label: string, pos: number | null) {
     const block = pos === null ? null : doc.nodeAt(pos);
     return <label>{label}<select disabled={!block} value={block?.attrs.gapAfter ?? 'default'} onChange={event => {
@@ -189,7 +213,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <button key={key} aria-pressed={part === key} onClick={() => {setPart(key); setField(null);}}>{key}</button>)}</nav>
         <label className="guide-toggle"><input type="checkbox" checked={showMargins} onChange={e => setShowMargins(e.target.checked)} /> Show margin guides</label>
         <fieldset className="document-controls" disabled={entry.canEdit===false}>
-        <style>{GAP_CSS + TABLE_BORDER_CSS}</style>
+        <style>{GAP_CSS + TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}</style>
         <div className="toolbar">
           <B onClick={() => chain().toggleBold().run()} active={editor.isActive('bold')} title="Bold"><strong>B</strong></B>
           <B onClick={() => chain().toggleItalic().run()} active={editor.isActive('italic')} title="Italic"><em>I</em></B>
@@ -238,10 +262,36 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
             {spacingControl('Before block', previousPos)}
             {spacingControl('After block', blockPos)}
           </div></details>
+          <details className="tool-menu"><summary>Borders</summary><div>
+            <label><input type="checkbox" checked={editor.isActive('textBorder')} disabled={!editor.can().toggleMark('textBorder')}
+              onChange={() => { chain().toggleMark('textBorder').run(); layoutVersion.current++; setPdfUrl(null); }} />Text or variable</label>
+            {borderTargets.filter(({node}) => 'elementBorder' in node.attrs).map(({node,pos}) =>
+              <label key={pos}><input type="checkbox" checked={!!node.attrs.elementBorder} onChange={e => {
+                editor.view.dispatch(editor.state.tr.setNodeAttribute(pos,'elementBorder',e.target.checked));
+                layoutVersion.current++;
+                setPdfUrl(null);
+              }} />{node.type.name.replace(/([A-Z])/g,' $1')}</label>)}
+            <label><input type="checkbox" checked={!!page.bodyBorder} onChange={e => updatePage('bodyBorder',e.target.checked)} />Whole body (every page)</label>
+          </div></details>
           <B onClick={() => align('left')} active={isAligned('left')}>Left</B>
           <B onClick={() => align('center')} active={isAligned('center')}>Center</B>
           <B onClick={() => align('right')} active={isAligned('right')}>Right</B>
         </div>
+        {target && <div className="insert-field">
+          {!selection.empty && editor.can().setMark('textPadding') && <label>Selected text or variable padding<select value={editor.getAttributes('textPadding').px ?? ''} onChange={e=>{
+            if (e.target.value === '') chain().unsetMark('textPadding').run();
+            else chain().setMark('textPadding',{px:Number(e.target.value)}).run();
+            layoutVersion.current++;
+            setPdfUrl(null);
+          }}><option value="">Default</option>{GAP_SIZES.map(px=><option key={px} value={px}>{px} px</option>)}</select></label>}
+          <label>Selected element<select value={choiceKey(target.pos)} onChange={e=>setElementChoice(e.target.value)}>
+            {elements.map(({node,pos})=><option key={pos} value={choiceKey(pos)}>{node.type.name.replace(/([A-Z])/g,' $1')}</option>)}
+          </select></label>
+          <label><input type="checkbox" checked={!!target.node.attrs.elementBorder} onChange={e=>formatElement('elementBorder',e.target.checked)}/>Border</label>
+          <label>Inner padding<select value={target.node.attrs.elementPadding ?? ''} onChange={e=>formatElement('elementPadding',e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">Default</option>{GAP_SIZES.map(px=><option value={px} key={px}>{px} px</option>)}
+          </select></label>
+        </div>}
         {field && <form className="insert-field" onSubmit={e => {e.preventDefault(); insertField();}}>
           <label>{{variable:'Variable key',matrix:'Table data key',repeat:'Row array key',url:'Image URL',image:'Image URL variable'}[field]}
             <input autoFocus key={field} required type="text"
@@ -254,12 +304,21 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         <div className="paper-viewport" style={{maxWidth:sheet[0]+'mm'}}>
           <div data-part={part} className={'paper-sheet' + (showMargins ? ' show-guides' : '')} style={{
             aspectRatio:sheet.join(' / '),
-            ...Object.fromEntries(Object.entries(margins).map(([side, mm]) => ['--margin-'+side, (mm*100/sheet[0])+'cqw']))
+            ...Object.fromEntries(Object.entries(margins).map(([side, mm]) => ['--margin-'+side, ((mm+frameInset)*100/sheet[0])+'cqw'])),
+            ...(frame && part==='header' ? {paddingTop:frameInset*100/sheet[0]+'cqw'} : {}),
+            ...(frame && part==='footer' ? {paddingBottom:frameInset*100/sheet[0]+'cqw'} : {})
           }}>
-            <EditorContent editor={editor} className="page" />
+            {frame && <span aria-hidden="true" style={{position:'absolute',pointerEvents:'none',inset:frame.marginMm*100/sheet[0]+'cqw',border:frame.widthPt+'pt solid black'}} />}
+            <EditorContent editor={editor} className="page" data-element-border={part === 'body' && page.bodyBorder ? '' : undefined} />
           </div>
         </div>
         <details className="settings"><summary>Page layout</summary><div className="settings-grid">
+        <label><input type="checkbox" checked={!!frame} onChange={e=>updatePage('pageFrame',e.target.checked ? {marginMm:5,paddingMm:3,widthPt:1} : undefined)}/>Full page border</label>
+        {frame && (['marginMm','paddingMm','widthPt'] as const).map(key=><label key={key}>
+          {{marginMm:'Outside margin (mm)',paddingMm:'Inside padding (mm)',widthPt:'Border width (pt)'}[key]}
+          <input type="number" min={key==='widthPt'?0.5:0} max={key==='widthPt'?4:20} step="0.5" value={frame[key]} onChange={e=>{
+            if (Number.isFinite(e.target.valueAsNumber) && e.target.validity.valid) updatePage('pageFrame',{...frame,[key]:e.target.valueAsNumber});
+          }}/></label>)}
         <label>Orientation
           <select value={page.orientation ?? 'portrait'} onChange={(e) => updatePage('orientation', e.target.value as 'portrait' | 'landscape')}>
             <option value="portrait">Portrait</option>
@@ -305,7 +364,12 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
             onChange={e => updatePage('watermarkStyle', { ...watermarkStyle, color:e.target.value })}/></label>
         </>}
         </div></details>
-        <details className="settings"><summary>Sample data</summary><label>JSON<textarea rows={10} value={dataText} onChange={(e) => setDataText(e.target.value)} spellCheck={false} /></label></details>
+        <details className="settings" onToggle={e => { if (e.currentTarget.open) setLoadSampleEditor(true); }}>
+          <summary>Sample data</summary>
+          {loadSampleEditor && <Suspense fallback={<p>Loading JSON editor…</p>}>
+            <SamplePayloadEditor value={dataText} onChange={setDataText} readOnly={entry.canEdit === false} />
+          </Suspense>}
+        </details>
 
         {!session.companyWorkspace && session.role === 'master_admin' && <details className="settings"><summary>Assigned users</summary>
           {assignments.map((a, i) => <div className="assignment" key={i}>

@@ -16,6 +16,27 @@ async function documents(page: PageSettings) {
   return files;
 }
 
+it('reserves frame space around all sections and restores the sheet size on each PDF page', async () => {
+  const bytes = await renderTemplateToPdf({body:textToDoc('Body'),header:textToDoc('Header'),footer:textToDoc('Footer'),
+    page:{size:'Letter',pageFrame:{marginMm:5,paddingMm:4,widthPt:2}}},{},{fetchImpl:async (_,init) => {
+    const form = init!.body as FormData;
+    const width = Number(form.get('paperWidth'))*72;
+    const height = Number(form.get('paperHeight'))*72;
+    expect(width).toBeLessThan(612);
+    const pdf = await PDFDocument.create();
+    pdf.addPage([width,height]);
+    pdf.addPage([width,height]);
+    return new Response(Buffer.from(await pdf.save()));
+  }});
+  const pages = (await PDFDocument.load(bytes)).getPages();
+  expect(pages).toHaveLength(2);
+  for (const page of pages) {
+    expect(page.getWidth()).toBeCloseTo(612);
+    expect(page.getHeight()).toBeCloseTo(792);
+    expect(page.getCropBox().x).toBeLessThan(-25);
+  }
+});
+
 it('prints the header once, repeats the footer and independently numbers the header', async () => {
   const files = await documents({repeatHeader:false, numbering:'pageNo', numberPosition:'header', numberAlign:'right', watermark:'A & B'});
   expect(files.get('index.html')).not.toContain('Company');
