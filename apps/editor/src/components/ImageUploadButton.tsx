@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import type { Editor } from '@tiptap/react';
 import { uploadImage } from '../api/uploadImage';
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 2 * 1024 * 1024;
 
 /** Toolbar button: pick an image from the PC, upload it, insert the returned URL into the editor. */
 export function ImageUploadButton({ editor }: { editor: Editor }) {
@@ -15,7 +15,7 @@ export function ImageUploadButton({ editor }: { editor: Editor }) {
     if (!file) return;
     try {
       if (!file.type.startsWith('image/')) throw new Error('Please choose an image file');
-      if (file.size > MAX_BYTES) throw new Error('Image must be 5 MB or smaller');
+      if (file.size > MAX_BYTES) throw new Error('Image must be 2 MB or smaller');
       setUploading(true);
       const src = await uploadImage(file);
       editor.chain().focus().setImage({ src, alt: file.name }).run();

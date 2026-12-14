@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/out
+**/.env*
+**/.npmrc
+.git
+**/db.json*
+**/*.log

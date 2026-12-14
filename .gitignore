@@ -3,3 +3,6 @@ dist
 out
 *.log
 .env
+.env.local
+
+apps/render-api/db.json*

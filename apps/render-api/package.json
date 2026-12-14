@@ -4,21 +4,30 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
+    "local": "node --env-file-if-exists=.env --watch --import tsx scripts/local-editor.ts",
+    "dev": "node --env-file-if-exists=.env --watch --import tsx src/server.ts",
+    "start": "node --env-file-if-exists=.env --import tsx src/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "db:migrate": "node --env-file-if-exists=.env ../../node_modules/node-pg-migrate/bin/node-pg-migrate.js up",
+    "db:import": "node --env-file-if-exists=.env --import tsx scripts/import-templates.ts"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
     "@pdf-templates/schema": "*",
     "@tiptap/html": "^3.0.0",
     "cheerio": "^1.0.0",
     "fastify": "^5.0.0",
+    "node-pg-migrate": "^9.0.1",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
     "zod": "^3.23.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "esbuild": "0.28.2",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vitest": "^5.0.5"

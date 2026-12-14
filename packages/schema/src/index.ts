@@ -3,3 +3,5 @@ export * from './types';
 export * from './nodes';
 export * from './extensions';
 export * from './text';
+
+export * from './spacing';

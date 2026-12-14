@@ -1,0 +1,723 @@
+{
+  "name": "Service DU Breakdown",
+  "template": {
+    "header": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "center"
+          },
+          "content": [
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "companyName"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "center"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Breakdown Maintenance Report"
+            }
+          ]
+        }
+      ]
+    },
+    "body": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "image",
+          "attrs": {
+            "src": "{{logoUrl}}",
+            "width": 115,
+            "align": "center"
+          }
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "jobDetails",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "equipmentParameters",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "nozzles",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "left"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Nature of problem reported: "
+            },
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "natureOfProblemReported"
+              }
+            }
+          ]
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "actualProblems",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "rootCauses",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "actions",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "left"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Suggestion or input: "
+            },
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "suggestion"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "left"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Contacted TSD: "
+            },
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "contactedTsd"
+              }
+            },
+            {
+              "type": "text",
+              "text": "     Time of consultation: "
+            },
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "tsdConsultationTime"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "center"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Parts replacement information"
+            }
+          ]
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "newParts",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "oldParts",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "left"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Breakdown report status: "
+            },
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "breakdownStatus"
+              }
+            }
+          ]
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "representatives",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        },
+        {
+          "type": "dynamicMatrixTable",
+          "attrs": {
+            "dataKey": "attachments",
+            "headerBg": "#ffffff",
+            "fontSize": "10px"
+          }
+        }
+      ]
+    },
+    "footer": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "center"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "System generated report"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "center"
+          },
+          "content": [
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "footerAddress"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": "center"
+          },
+          "content": [
+            {
+              "type": "variableChip",
+              "attrs": {
+                "key": "website"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "page": {
+      "size": "A4",
+      "orientation": "portrait",
+      "marginsMm": {
+        "top": 16,
+        "bottom": 15,
+        "left": 9,
+        "right": 9
+      },
+      "repeatHeader": true,
+      "repeatFooter": false
+    }
+  },
+  "sample": {
+    "companyName": "TATSUNO INDIA PRIVATE LIMITED",
+    "logoUrl": "https://placehold.co/220x48/eeeeee/222222/png?text=Company+logo",
+    "footerAddress": "B-31 & B-32 MIDC Industrial Area, Taloja, District Raigad 410208, Maharashtra, India",
+    "website": "https://www.tatsuno.co.in/",
+    "jobDetails": {
+      "columns": [
+        {
+          "key": "label",
+          "label": "Job details"
+        },
+        {
+          "key": "value",
+          "label": "Value"
+        },
+        {
+          "key": "secondLabel",
+          "label": "Service details"
+        },
+        {
+          "key": "secondValue",
+          "label": "Value"
+        }
+      ],
+      "rows": [
+        {
+          "label": "Job date",
+          "value": "04/12/2025 14:30",
+          "secondLabel": "Job no.",
+          "secondValue": "DEMO-2025-00061"
+        },
+        {
+          "label": "Attended date",
+          "value": "04/12/2025 12:00",
+          "secondLabel": "Start time",
+          "secondValue": "12:00"
+        },
+        {
+          "label": "Outlet name",
+          "value": "Demo retail outlet",
+          "secondLabel": "Service report number",
+          "secondValue": "DEMO-DUBKD-199124"
+        },
+        {
+          "label": "Oil company RO code",
+          "value": "DEMO-096",
+          "secondLabel": "Site address",
+          "secondValue": "NH-68"
+        },
+        {
+          "label": "Customer / oil company",
+          "value": "Demo Oil Company",
+          "secondLabel": "Outlet code",
+          "secondValue": "DEMO-6031"
+        },
+        {
+          "label": "Job attended by",
+          "value": "Demo engineer",
+          "secondLabel": "Engineer base location",
+          "secondValue": "Chennai"
+        },
+        {
+          "label": "Job category",
+          "value": "Warranty visit",
+          "secondLabel": "Oil company complaint number",
+          "secondValue": "DEMO-0293"
+        },
+        {
+          "label": "Equipment model",
+          "value": "SDA244210",
+          "secondLabel": "Equipment serial number",
+          "secondValue": "DEMO-0085"
+        },
+        {
+          "label": "EPROM version",
+          "value": "1.1",
+          "secondLabel": "Job number",
+          "secondValue": ""
+        }
+      ]
+    },
+    "equipmentParameters": {
+      "columns": [
+        {
+          "key": "parameter",
+          "label": "Parameter"
+        },
+        {
+          "key": "standard",
+          "label": "Standard"
+        },
+        {
+          "key": "actual",
+          "label": "Actual"
+        }
+      ],
+      "rows": [
+        {
+          "parameter": "Supply voltage",
+          "standard": "230 V +/- 10%",
+          "actual": "230.00"
+        },
+        {
+          "parameter": "Voltage: earth vs neutral",
+          "standard": "0 V to 2 V",
+          "actual": "0.80"
+        }
+      ]
+    },
+    "nozzles": {
+      "columns": [
+        {
+          "key": "nozzle",
+          "label": "Number of nozzle"
+        },
+        {
+          "key": "product",
+          "label": "Product name"
+        },
+        {
+          "key": "before",
+          "label": "Totalizer before"
+        },
+        {
+          "key": "after",
+          "label": "Totalizer after"
+        },
+        {
+          "key": "flowAfter",
+          "label": "Flow rate / LPM after"
+        },
+        {
+          "key": "flowBefore",
+          "label": "Flow rate / LPM before"
+        },
+        {
+          "key": "remarks",
+          "label": "Remarks"
+        }
+      ],
+      "rows": [
+        {
+          "nozzle": "Nozzle 1",
+          "product": "MS",
+          "before": "2,868,867.57",
+          "after": "2,868,877.57",
+          "flowAfter": 0,
+          "flowBefore": 0,
+          "remarks": ""
+        },
+        {
+          "nozzle": "Nozzle 2",
+          "product": "HSD",
+          "before": "1,446,711.52",
+          "after": "1,446,721.52",
+          "flowAfter": 0,
+          "flowBefore": 0,
+          "remarks": ""
+        },
+        {
+          "nozzle": "Nozzle 3",
+          "product": "HSD",
+          "before": "3,776,615.81",
+          "after": "3,776,625.81",
+          "flowAfter": 0,
+          "flowBefore": 0,
+          "remarks": ""
+        },
+        {
+          "nozzle": "Nozzle 4",
+          "product": "MS",
+          "before": "950,361.26",
+          "after": "950,371.26",
+          "flowAfter": 0,
+          "flowBefore": 0,
+          "remarks": ""
+        }
+      ]
+    },
+    "natureOfProblemReported": "DU no. 2 offline.",
+    "actualProblems": {
+      "columns": [
+        {
+          "key": "number",
+          "label": "S.No."
+        },
+        {
+          "key": "description",
+          "label": "Actual problem identified"
+        },
+        {
+          "key": "photoUrl",
+          "label": "Picture reference before",
+          "type": "image",
+          "imageWidth": 150
+        }
+      ],
+      "rows": [
+        {
+          "number": 1,
+          "description": "Automation offline on both products.",
+          "photoUrl": ""
+        }
+      ]
+    },
+    "rootCauses": {
+      "columns": [
+        {
+          "key": "number",
+          "label": "S.No."
+        },
+        {
+          "key": "description",
+          "label": "Root cause analysis"
+        },
+        {
+          "key": "photoUrl",
+          "label": "Picture reference RCA before",
+          "type": "image",
+          "imageWidth": 150
+        }
+      ],
+      "rows": [
+        {
+          "number": 1,
+          "description": "Dispenser controller disconnected.",
+          "photoUrl": ""
+        },
+        {
+          "number": 2,
+          "description": "",
+          "photoUrl": "https://placehold.co/320x160/eeeeee/222222/png?text=Controller+before"
+        },
+        {
+          "number": 3,
+          "description": "",
+          "photoUrl": "https://placehold.co/320x160/eeeeee/222222/png?text=Board+before"
+        }
+      ]
+    },
+    "actions": {
+      "columns": [
+        {
+          "key": "number",
+          "label": "S.No."
+        },
+        {
+          "key": "description",
+          "label": "Action taken"
+        },
+        {
+          "key": "photoUrl",
+          "label": "Picture reference after",
+          "type": "image",
+          "imageWidth": 150
+        }
+      ],
+      "rows": [
+        {
+          "number": 1,
+          "description": "Replaced the I/O board, tested delivery and confirmed communication.",
+          "photoUrl": ""
+        },
+        {
+          "number": 2,
+          "description": "",
+          "photoUrl": "https://placehold.co/320x160/eeeeee/222222/png?text=Display+after"
+        },
+        {
+          "number": 3,
+          "description": "",
+          "photoUrl": "https://placehold.co/320x160/eeeeee/222222/png?text=Board+after"
+        },
+        {
+          "number": 4,
+          "description": "",
+          "photoUrl": "https://placehold.co/320x160/eeeeee/222222/png?text=Test+result"
+        }
+      ]
+    },
+    "suggestion": "Monitor the dispenser after returning it to service.",
+    "contactedTsd": "Yes",
+    "tsdConsultationTime": "14:45",
+    "newParts": {
+      "columns": [
+        {
+          "key": "description",
+          "label": "New item description"
+        },
+        {
+          "key": "code",
+          "label": "Item code"
+        },
+        {
+          "key": "uom",
+          "label": "UOM"
+        },
+        {
+          "key": "godown",
+          "label": "Godown"
+        },
+        {
+          "key": "serial",
+          "label": "OEM serial"
+        },
+        {
+          "key": "billable",
+          "label": "Billable"
+        },
+        {
+          "key": "qtyBill",
+          "label": "Qty bill"
+        },
+        {
+          "key": "qtyNoBill",
+          "label": "Qty no bill"
+        },
+        {
+          "key": "count",
+          "label": "Count"
+        }
+      ],
+      "rows": [
+        {
+          "description": "I/O board",
+          "code": "DEMO-IO-N",
+          "uom": "NOS",
+          "godown": "Service stock",
+          "serial": "IO-002",
+          "billable": "Yes",
+          "qtyBill": 1,
+          "qtyNoBill": 0,
+          "count": 1
+        }
+      ]
+    },
+    "oldParts": {
+      "columns": [
+        {
+          "key": "description",
+          "label": "Old item description"
+        },
+        {
+          "key": "code",
+          "label": "Item code"
+        },
+        {
+          "key": "serial",
+          "label": "OEM serial"
+        },
+        {
+          "key": "uom",
+          "label": "UOM"
+        },
+        {
+          "key": "returned",
+          "label": "Carried back"
+        },
+        {
+          "key": "onSite",
+          "label": "Left at site"
+        },
+        {
+          "key": "disposable",
+          "label": "Disposable"
+        },
+        {
+          "key": "count",
+          "label": "Count"
+        }
+      ],
+      "rows": [
+        {
+          "description": "Removed I/O board",
+          "code": "DEMO-IO-O",
+          "serial": "IO-001",
+          "uom": "NOS",
+          "returned": 0,
+          "onSite": 1,
+          "disposable": 0,
+          "count": 1
+        }
+      ]
+    },
+    "breakdownStatus": "Completed",
+    "representatives": {
+      "columns": [
+        {
+          "key": "role",
+          "label": "Representative"
+        },
+        {
+          "key": "name",
+          "label": "Name"
+        },
+        {
+          "key": "feedback",
+          "label": "Feedback"
+        },
+        {
+          "key": "comment",
+          "label": "End time / comments"
+        },
+        {
+          "key": "signatureUrl",
+          "label": "Signature / stamp",
+          "type": "image",
+          "imageWidth": 115
+        }
+      ],
+      "rows": [
+        {
+          "role": "Tatsuno India",
+          "name": "Demo engineer",
+          "feedback": "Excellent",
+          "comment": "14:30",
+          "signatureUrl": "https://placehold.co/240x72/eeeeee/222222/png?text=Demo+signature"
+        },
+        {
+          "role": "Retail outlet",
+          "name": "Demo outlet manager",
+          "feedback": "Excellent",
+          "comment": "Test delivery verified.",
+          "signatureUrl": "https://placehold.co/200x72/eeeeee/222222/png?text=Demo+stamp"
+        }
+      ]
+    },
+    "attachments": {
+      "columns": [
+        {
+          "key": "scanUrl",
+          "label": "Service reference document",
+          "type": "image",
+          "imageWidth": 620
+        }
+      ],
+      "rows": [
+        {
+          "scanUrl": "https://placehold.co/620x365/eeeeee/222222/png?text=Sample+service+reference"
+        }
+      ]
+    }
+  }
+}
