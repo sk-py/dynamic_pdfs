@@ -9,7 +9,7 @@ import { buildBodyDocument, buildHeaderFooterDocument, resolvePage } from './htm
 export async function renderTemplateToPdf(
   template: TemplateDef,
   data: Record<string, any>,
-  opts?: GotenbergOptions,
+  opts?: GotenbergOptions & { preview?: boolean },
 ): Promise<Uint8Array> {
   const page = template.page ?? {};
   // Chromium resolves counters only in the repeating margin documents.
@@ -27,7 +27,7 @@ export async function renderTemplateToPdf(
   };
   const [headerHtml, footerHtml, bodyHtml] = await embedPrintImages([
     section(template.header), section(template.footer), renderDocToHtml(template.body, data)
-  ]);
+  ], fetch, opts?.preview);
   let content = bodyHtml;
   if (page.watermark?.trim()) {
     const $ = load('<div class="watermark"></div>', null, false);

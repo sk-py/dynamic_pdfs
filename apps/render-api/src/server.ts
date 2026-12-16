@@ -55,7 +55,9 @@ export function buildServer(deps: { store?: TemplateService | PgStore; render?: 
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'X-API-Key'],
   });
-  const editor = registerEditor(app, store, render);
+  const preview = deps.render ?? ((t: TemplateDef, data: Record<string, unknown>) =>
+    renderTemplateToPdf(t, data, { preview: true }));
+  const editor = registerEditor(app, store, preview);
   app.setErrorHandler((err, req, reply) => {
     const e = err as Error & { statusCode?: number };
     const code = (err as {code?:string}).code;

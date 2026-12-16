@@ -1,4 +1,4 @@
-import { lookup } from 'node:dns';
+import { lookup, type LookupAddress } from 'node:dns';
 import { isIP } from 'node:net';
 import { load } from 'cheerio';
 import ipaddr from 'ipaddr.js';
@@ -10,11 +10,16 @@ function publicAddress(address: string) {
   return ip.range() === 'unicast' && (ip.kind() === 'ipv4' || (ip.toByteArray()[0] & 0xe0) === 0x20);
 }
 
+export function publicImageAddresses(records: LookupAddress[]) {
+  return records.filter(({ address }) => publicAddress(address));
+}
+
 // Validate the addresses used by the actual socket, including after redirects.
 const dispatcher = new Agent({ connect: {
   lookup(hostname, options, callback) {
-    lookup(hostname, { ...options, all: true }, (error, addresses) => {
-      if (error || !addresses.length || addresses.some(({address}) => !publicAddress(address))) {
+    lookup(hostname, { ...options, all: true }, (error, records) => {
+      const addresses = error ? [] : publicImageAddresses(records);
+      if (error || !addresses.length) {
         callback(error ?? new Error('Image host must resolve to public addresses'), '', 0);
       } else if (options.all) {
         callback(null, addresses);
@@ -61,10 +66,11 @@ async function readImage(url: URL, fetchImage: typeof fetch, signal: AbortSignal
   throw new Error('Too many redirects');
 }
 
-export async function embedPrintImages(sections: string[], fetchImage: typeof fetch = fetch) {
+export async function embedPrintImages(sections: string[], fetchImage: typeof fetch = fetch, preview = false) {
   const cache = new Map<string, string>();
+  const unavailable = new Set<string>();
   const result: string[] = [];
-  const deadline = AbortSignal.timeout(30_000);
+  const deadline = AbortSignal.timeout(preview ? 10_000 : 30_000);
   let remaining = 24 * 1024 * 1024;
   for (const html of sections) {
     if (!/<img\b/i.test(html)) { result.push(html); continue; }
@@ -73,21 +79,28 @@ export async function embedPrintImages(sections: string[], fetchImage: typeof fe
       const src = $(image).attr('src')!.trim();
       if (!/^https?:\/\//i.test(src)) continue;
       const url = URL.parse(src);
-      if (!url) throw new GotenbergError('Invalid HTTP(S) image URL in header or footer');
-      let embedded = cache.get(url.href);
-      if (!embedded) {
+      if (!url && !preview) throw new GotenbergError('Invalid HTTP(S) image URL');
+      let embedded = url && cache.get(url.href);
+      if (url && !embedded && !unavailable.has(url.href) && !deadline.aborted) {
         const controller = new AbortController();
         try {
-          embedded = await readImage(url, fetchImage, AbortSignal.any([deadline, controller.signal, AbortSignal.timeout(10_000)]));
+          embedded = await readImage(url, fetchImage, AbortSignal.any([deadline, controller.signal, AbortSignal.timeout(preview ? 5000 : 10_000)]));
           cache.set(url.href, embedded);
         } catch (error) {
-          throw new GotenbergError('Could not embed header/footer image from ' + url.hostname + ': ' + (error as Error).message);
+          if (!preview) throw new GotenbergError('Could not embed image from ' + url.hostname + ': ' + (error as Error).message);
+          unavailable.add(url.href);
         } finally {
           controller.abort();
         }
       }
+      if (!embedded || embedded.length > remaining) {
+        if (!preview) throw new GotenbergError(embedded ? 'Embedded images exceed the 24 MiB limit' : 'Image download deadline exceeded');
+        const placeholder = $('<span style="border:1px dashed #777;padding:2px;overflow-wrap:anywhere"></span>');
+        placeholder.text('[Image unavailable: ' + (url?.hostname ?? 'invalid URL') + ']');
+        $(image).replaceWith(placeholder);
+        continue;
+      }
       remaining -= embedded.length;
-      if (remaining < 0) throw new GotenbergError('Embedded header/footer images exceed the 24 MiB limit');
       $(image).attr('src', embedded);
     }
     result.push($.html());
