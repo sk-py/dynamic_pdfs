@@ -95,3 +95,5 @@ Keep the image URL as a string in the row. Add `imageLabel` and `imageLabelPlace
 2. Click **Preview PDF** to see the draft with sample values. Review page breaks, repeated rows, logos, and margins.
 3. Click **Save template** to persist the layout and sample. If someone saved a newer revision, reopen it and reapply your changes.
 4. In the library, use **View payload → Copy JSON** on the company copy. Give the host developer its template ID and expected field names. The backend replaces sample values with the authorized record's data. [Render API](api.md)
+ 
+Remote header and footer images can use any public HTTP or HTTPS image host, including signed URLs. The render API downloads each distinct URL once per PDF and embeds the bytes before printing. The URL must work from the API without browser cookies and return an image content type. Each download has a 5 MiB limit. Body images load directly from the PDF renderer.
