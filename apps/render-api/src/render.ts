@@ -25,10 +25,10 @@ export async function renderTemplateToPdf(
     });
     return $.html();
   };
-  const [headerHtml, footerHtml] = await embedPrintImages([
-    section(template.header), section(template.footer)
+  const [headerHtml, footerHtml, bodyHtml] = await embedPrintImages([
+    section(template.header), section(template.footer), renderDocToHtml(template.body, data)
   ]);
-  let content = renderDocToHtml(template.body, data);
+  let content = bodyHtml;
   if (page.watermark?.trim()) {
     const $ = load('<div class="watermark"></div>', null, false);
     const style = { ...DEFAULT_WATERMARK, ...page.watermarkStyle };
