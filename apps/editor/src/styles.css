@@ -22,6 +22,9 @@ textarea { font-family: ui-monospace, monospace; font-size: 12px; }
 .ProseMirror th, .ProseMirror td { border: 1px solid #a2a2a2; padding: 4px 6px; vertical-align: top; position: relative; min-width: 40px; }
 .ProseMirror th { background: #f4f4f4; }
 .ProseMirror .selectedCell { background: #e8e8e8; }
+.ProseMirror .row-resize-handle { position:absolute; bottom:-3px; left:0; right:5px; height:7px; cursor:row-resize; touch-action:none; z-index:1; }
+.ProseMirror .row-resize-handle:hover { background:#5558; }
+.ProseMirror .tableWrapper.ProseMirror-selectednode { outline:2px solid #555; }
 .ProseMirror .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: #7b7b7b; }
 .ProseMirror tr[data-repeat-key] td, .ProseMirror tr[data-repeat-key] th { background: #f6f6f6; }
 .ProseMirror tr[data-repeat-key] td:first-child::before { content: "repeat: " attr(data-repeat-key); }

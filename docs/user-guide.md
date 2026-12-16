@@ -31,6 +31,12 @@ Use **Variable** and enter a key such as `customer.name`. At render time the ser
 
 ### Choose a table type
 
+Click a cell to target its table. **Table → Select whole table** selects the enclosing table, including one loaded from a saved template. Use **Table borders** to show or hide grid lines. For a fixed table, drag across adjacent cells and choose **Merge cells**, or use **Select row cells** or **Select column cells** first. **Split cell** reverses a merge. Drag the bottom edge of the last cell in a row to set its minimum height. Content can make it taller. Use **Vertical alignment** to align content at the top, center or bottom of the selected cells. On a dynamic table this setting applies to the generated cells.
+
+**Spacing → Line height** controls lines within a paragraph or heading. **Remove paragraph or heading margins** closes the space around the current block. Existing layouts keep their original defaults.
+
+New dynamic tables add a sample entry with empty rows and a starter column. Fill in its `key` and `value` (heading), or use the existing `label` spelling. Existing sample entries are preserved. Inside **Sample data**, Ctrl+F opens JSON search and the gutter arrows collapse objects and arrays. Ctrl+S saves and Ctrl+P previews while the editor has focus. On macOS use Command in place of Ctrl.
+
 For a layout table, clear **Include header in new tables** before inserting. Dynamic tables also have an **Include header** checkbox. To change an existing table, click a cell or select the dynamic table placeholder, then open **Table**. **Toggle header row** switches the first row between labels and ordinary cells in a fixed table. **Table borders → Hide** removes the lines from that table in the editor and PDF.
 
 - **Fixed layout:** Use **Table → Insert table**. Add/delete rows or columns, drag column widths, merge selected cells, or split a merged cell. Use a header row for column labels across printed pages.

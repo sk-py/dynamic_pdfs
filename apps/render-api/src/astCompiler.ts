@@ -56,7 +56,7 @@ const textNode = (text: string): JSONNode[] => (text.length > 0 ? [{ type: 'text
 
 const imageSourcePattern = /^(https?:\/\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i;
 
-type MatrixColumn = { key: string; label: string; type?: string; imageWidth?: number; imageHeight?: number; imagePlacement?: string; imageLabel?: string; imageLabelPlacement?: string };
+type MatrixColumn = { key: string; label?: string; value?: string; type?: string; imageWidth?: number; imageHeight?: number; imagePlacement?: string; imageLabel?: string; imageLabelPlacement?: string };
 
 function imageDimension(value: unknown, max: number) {
   if (typeof value === 'number' && Number.isFinite(value)) return Math.max(1, Math.min(max, Math.round(value)));
@@ -113,8 +113,8 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
     type: 'tableRow',
     content: columns.map((col) => ({
       type: 'tableHeader',
-      attrs: { style: `background-color: ${headerBg}; font-size: ${fontSize};` },
-      content: [{ type: 'paragraph', content: textNode(col?.label == null ? '' : String(col.label)) }],
+      attrs: { verticalAlign:node.attrs?.verticalAlign, style: `background-color: ${headerBg}; font-size: ${fontSize};` },
+      content: [{ type: 'paragraph', content: textNode(String(col?.label ?? col?.value ?? '')) }],
     })),
   };
 
@@ -124,7 +124,7 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
       const raw = isPlainObject(row) && col && has(row, String(col.key)) ? row[String(col.key)] : null;
       return {
         type: 'tableCell',
-        attrs: { style: `font-size: ${fontSize};` },
+        attrs: { verticalAlign:node.attrs?.verticalAlign, style: `font-size: ${fontSize};` },
         content: matrixCell(raw, col, row),
       };
     }),
@@ -132,7 +132,7 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
 
   const content = node.attrs?.withHeader === false ? bodyRows : [headerRow, ...bodyRows];
   if (!content.length) return null;
-  return { type:'table', attrs:{gapAfter:node.attrs?.gapAfter, borders:node.attrs?.borders, elementBorder:node.attrs?.elementBorder, elementPadding:node.attrs?.elementPadding}, content };
+  return { type:'table', attrs:{gapBefore:node.attrs?.gapBefore, gapAfter:node.attrs?.gapAfter, borders:node.attrs?.borders, elementBorder:node.attrs?.elementBorder, elementPadding:node.attrs?.elementPadding}, content };
 }
 
 function walk(nodes: JSONNode[], root: Record<string, any>, scope: unknown, depth: number): JSONNode[] {

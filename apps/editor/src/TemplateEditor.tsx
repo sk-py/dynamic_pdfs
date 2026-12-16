@@ -5,11 +5,16 @@ import { DOMSerializer, type Node as DocumentNode } from '@tiptap/pm/model';
 import { TextTools } from './components/TextTools';
 import { ELEMENT_BORDER_CSS } from '@pdf-templates/schema';
 import { NodeSelection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import { ImageUploadButton } from './components/ImageUploadButton';
 import { addSampleVariable } from './sampleData';
 import { request, type Entry, type Session } from './api/client';
 
 const SamplePayloadEditor = lazy(() => import('./components/SamplePayloadEditor'));
+
+const B = ({ onClick, active, disabled, children, title }: { onClick: () => void; active?: boolean; disabled?: boolean; children: React.ReactNode; title?: string }) => (
+  <button type="button" title={title} className={active ? 'active' : ''} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
+);
 
 function imageView(node: DocumentNode) {
   const binding = /^\{\{([^{}]+)\}\}$/.exec(node.attrs.src);
@@ -23,6 +28,7 @@ function imageView(node: DocumentNode) {
   if (node.attrs.align !== 'left') dom.style.marginLeft = node.attrs.align ? 'auto' : '0';
   if (node.attrs.align !== 'right') dom.style.marginRight = 'auto';
   if (node.attrs.gapAfter != null) dom.dataset.gapAfter = String(node.attrs.gapAfter);
+  if (node.attrs.gapBefore != null) dom.dataset.gapBefore = String(node.attrs.gapBefore);
   return { dom };
 }
 
@@ -68,6 +74,28 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   const header = useEditor({ ...options, content: entry.template.header });
   const footer = useEditor({ ...options, content: entry.template.footer });
   const editor = { body, header, footer }[part];
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    function shortcut(event:KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== 's' && key !== 'p') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) (key === 's' ? saveButton : previewButton).current?.click();
+    }
+    function closeMenus(event:PointerEvent) {
+      for (const menu of document.querySelectorAll<HTMLDetailsElement>('details.tool-menu[open]'))
+        if (!menu.contains(event.target as Node)) menu.open=false;
+    }
+    window.addEventListener('keydown',shortcut,true);
+    document.addEventListener('pointerdown',closeMenus,true);
+    return () => {
+      window.removeEventListener('keydown',shortcut,true);
+      document.removeEventListener('pointerdown',closeMenus,true);
+    };
+  },[]);
   useEffect(() => () => { if (lastUrl.current) URL.revokeObjectURL(lastUrl.current); }, []);
   if (!editor) return null;
 
@@ -96,12 +124,12 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     layoutVersion.current++;
     setPdfUrl(null);
   }
-  function spacingControl(label: string, pos: number | null) {
+  function spacingControl(label: string, pos: number | null, attribute = 'gapAfter') {
     const block = pos === null ? null : doc.nodeAt(pos);
-    return <label>{label}<select disabled={!block} value={block?.attrs.gapAfter ?? 'default'} onChange={event => {
+    return <label>{label}<select disabled={!block} value={block?.attrs[attribute] ?? 'default'} onChange={event => {
       if (pos === null || !editor) return;
       const value = event.target.value;
-      editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'gapAfter', value === 'default' ? null : Number(value)));
+      editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, attribute, value === 'default' ? null : Number(value)));
       layoutVersion.current++;
       setPdfUrl(null);
     }}>
@@ -123,9 +151,9 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
       : commands.setImage({src:key}).run();
     if (!inserted) return;
     setField(null);
-    if (field !== 'variable' && (field !== 'image' || inRepeatRow)) return;
+    if (field !== 'matrix' && field !== 'variable' && (field !== 'image' || inRepeatRow)) return;
     try {
-      setDataText(addSampleVariable(dataText, key));
+      setDataText(addSampleVariable(dataText, key, field === 'matrix'));
     } catch (error) {
       const reason = error instanceof SyntaxError ? 'Sample data contains invalid JSON.' : (error as Error).message;
       setMessage('Variable inserted. ' + reason + ' Add the sample field manually.');
@@ -146,8 +174,17 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     imageSelected ? editor.getAttributes('image').align === a : editor.isActive({ textAlign: a });
   const isImageWidth = (w: number) => imageSelected && editor.getAttributes('image').width === w;
   const imageWidth = imageSelected ? Number(editor.getAttributes('image').width) || undefined : undefined;
-  const tableType = editor.isActive('dynamicMatrixTable') ? 'dynamicMatrixTable' : 'table';
-  const hasTable = editor.isActive(tableType);
+  const table = borderTargets.find(({node})=>node.type.name === 'table' || node.type.name === 'dynamicMatrixTable');
+  const tableType = table?.node.type.name ?? 'table';
+  const hasTable = !!table;
+  const cell = borderTargets.find(({node})=>node.type.name === 'tableCell' || node.type.name === 'tableHeader');
+  const paragraph = borderTargets.find(({node})=>node.type.name === 'paragraph' || node.type.name === 'heading');
+  function setAttribute(pos:number,key:string,value:unknown) {
+    if (!editor) return;
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(pos,key,value));
+    layoutVersion.current++;
+    setPdfUrl(null);
+  }
 
 
 
@@ -196,9 +233,6 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
 
 
 
-  const B = ({ onClick, active, disabled, children, title }: { onClick: () => void; active?: boolean; disabled?: boolean; children: React.ReactNode; title?: string }) => (
-    <button type="button" title={title} className={active ? 'active' : ''} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
-  );
 
 
 
@@ -226,9 +260,25 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <details className="tool-menu"><summary>Table</summary><div>
           <label><input type="checkbox" checked={withHeader} onChange={e => setWithHeader(e.target.checked)} /> Include header in new tables</label>
           <B onClick={() => chain().insertTable({ rows: 2, cols: 3, withHeaderRow: withHeader }).run()}>Insert table</B>
+          <B disabled={!table} onClick={()=>table && chain().setNodeSelection(table.pos).run()}>Select whole table</B>
           <B disabled={!hasTable} onClick={() => tableType === 'table' ? chain().toggleHeaderRow().run() : chain().updateAttributes(tableType,{withHeader:editor.getAttributes(tableType).withHeader === false}).run()}>Toggle header row</B>
-          <label>Table borders<select disabled={!hasTable} value={editor.getAttributes(tableType).borders ?? ''} onChange={e => chain().updateAttributes(tableType,{borders:e.target.value || null}).run()}>
+          <label>Table borders<select disabled={!table} value={table?.node.attrs.borders ?? ''} onChange={e => table && setAttribute(table.pos,'borders',e.target.value || null)}>
             <option value="">Section default</option><option value="visible">Show</option><option value="hidden">Hide</option>
+          </select></label>
+          <label>Vertical alignment<select disabled={!table}
+            value={(selection instanceof CellSelection ? selection.$anchorCell.nodeAfter : (cell ?? table)?.node)?.attrs.verticalAlign ?? ''} onChange={e=>{
+              const value=e.target.value || null;
+              if (table && tableType==='dynamicMatrixTable') setAttribute(table.pos,'verticalAlign',value);
+              else if (table && selection instanceof NodeSelection && selection.node.type.name==='table') {
+                const tr=editor.state.tr;
+                table.node.descendants((n,p)=>{
+                  if(n.type.name==='table') return false;
+                  if(['tableCell','tableHeader'].includes(n.type.name)) tr.setNodeAttribute(table.pos+1+p,'verticalAlign',value);
+                });
+                editor.view.dispatch(tr);
+              } else chain().setCellAttribute('verticalAlign',value).run();
+            }}>
+            <option value="">Default</option><option value="top">Top</option><option value="middle">Center</option><option value="bottom">Bottom</option>
           </select></label>
           <B onClick={() => chain().addRowAfter().run()}>Add row</B>
           <B onClick={() => chain().addColumnAfter().run()}>Add column</B>
@@ -236,6 +286,14 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <B onClick={() => chain().deleteColumn().run()}>Delete column</B>
           <B onClick={() => chain().deleteTable().run()}>Delete table</B>
           <B onClick={() => chain().mergeCells().run()} disabled={!editor.can().mergeCells()} title="Drag across cells to select them, then merge">Merge cells</B>
+          {cell && <B onClick={()=>{
+            const anchor=editor.state.doc.resolve(cell.pos);
+            editor.view.dispatch(editor.state.tr.setSelection(CellSelection.rowSelection(anchor)));
+          }}>Select row cells</B>}
+          {cell && <B onClick={()=>{
+            const anchor=editor.state.doc.resolve(cell.pos);
+            editor.view.dispatch(editor.state.tr.setSelection(CellSelection.colSelection(anchor)));
+          }}>Select column cells</B>}
           <B onClick={() => chain().splitCell().run()} disabled={!editor.can().splitCell()} title="Cursor in a merged cell: split it back">Split cell</B>
           <B onClick={setRepeat} active={!!editor.getAttributes('tableRow').repeatKey} title="Cursor in a row: repeat it per API item">Repeat row</B></div></details>
           <span className="sep" />
@@ -259,7 +317,14 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           </label>}
           <span className="sep" />
           <details className="tool-menu"><summary>Spacing</summary><div>
-            {spacingControl('Before block', previousPos)}
+            {paragraph && <>
+              <label>Line height<select value={paragraph.node.attrs.lineHeight ?? ''} onChange={e=>setAttribute(paragraph.pos,'lineHeight',Number(e.target.value)||null)}>
+                <option value="">Default</option>{[1,1.15,1.25,1.5,2].map(v=><option key={v}>{v}</option>)}
+              </select></label>
+              <label><input type="checkbox" checked={!!paragraph.node.attrs.compact} onChange={e=>setAttribute(paragraph.pos,'compact',e.target.checked)}/>Remove paragraph or heading margins</label>
+            </>}
+            {spacingControl('Before block', previousPos ?? blockPos, previousPos === null ? 'gapBefore' : 'gapAfter')}
+            {previousPos === null && table && <B onClick={()=>chain().insertContentAt(0,{type:'paragraph'}).setTextSelection(1).run()}>Insert paragraph above table</B>}
             {spacingControl('After block', blockPos)}
           </div></details>
           <details className="tool-menu"><summary>Borders</summary><div>
@@ -378,13 +443,13 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
             <button onClick={() => setAssignments(assignments.filter((_,j) => j !== i))}>Remove</button></div>)}
           <button onClick={() => setAssignments([...assignments,{ appId:session.appId,companyId:session.companyId,userId:'' }])}>Assign user</button>
         </details>}
-        <button className="primary" disabled={status.kind === 'busy'} onClick={save}>Save template</button>
+        <button ref={saveButton} className="primary" disabled={status.kind === 'busy' || entry.canEdit===false} onClick={save}>Save template</button>
         </fieldset>
         <output>{message}</output>
         {status.kind === 'error' && <p className="error">{status.msg}</p>}
       </section>
       <section className="right">
-        <header className="preview-bar"><h2>PDF preview</h2><button type="button" className="secondary" onClick={preview} disabled={status.kind === 'busy'}>
+        <header className="preview-bar"><h2>PDF preview</h2><button ref={previewButton} type="button" className="secondary" onClick={preview} disabled={status.kind === 'busy'}>
           {status.kind === 'busy' ? 'Generating...' : 'Preview PDF'}
         </button></header>
         {pdfUrl ? <iframe title="PDF preview" src={pdfUrl} /> : <p className="hint">Click Preview PDF to render the current layout.</p>}

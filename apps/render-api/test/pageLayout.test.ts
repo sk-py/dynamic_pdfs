@@ -72,10 +72,11 @@ it('serializes zero heading spacing and retains spacing after dynamic table expa
   const html = renderDocToHtml({type:'doc',content:[
     {type:'heading',attrs:{level:1,gapAfter:0},content:[{type:'text',text:'Title'}]},
     {type:'paragraph'},
-    {type:'dynamicMatrixTable',attrs:{dataKey:'items',gapAfter:16}}
+    {type:'dynamicMatrixTable',attrs:{dataKey:'items',gapBefore:24,gapAfter:16}}
   ]},{items:{columns:[{key:'name',label:'Name'}],rows:[{name:'A'}]}});
   expect(html).toMatch(/<h1[^>]*data-gap-after="0"/);
   expect(html).toMatch(/<table[^>]*data-gap-after="16"/);
+  expect(html).toMatch(/<table[^>]*data-gap-before="24"/);
 });
 
 it('includes configured watermark appearance in the print document', async () => {

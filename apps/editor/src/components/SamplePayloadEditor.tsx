@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { editor } from 'monaco-editor/editor/editor.api';
 import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import 'monaco-editor/editor/contrib/suggest/browser/suggestController';
+import 'monaco-editor/editor/contrib/find/browser/findController';
+import 'monaco-editor/editor/contrib/folding/browser/folding';
 import { IMAGE_LABEL_PLACEMENTS } from '@pdf-templates/schema';
 import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
@@ -27,7 +29,7 @@ jsonDefaults.setDiagnosticsOptions({
     schema: { additionalProperties: { properties: {
       rows: { items: { properties: imageOptions } },
       columns: { items: { properties: {
-        key: { type: 'string' }, label: { type: 'string' }, type: { examples: ['image'] }, ...imageOptions,
+        key: { type: 'string' }, label: { type: 'string' }, value:{type:'string',description:'Column heading when label is omitted.'}, type: { examples: ['image'] }, ...imageOptions,
       } } },
     } } },
   }],
@@ -45,6 +47,7 @@ export default function SamplePayloadEditor({ value, onChange, readOnly }: Props
       automaticLayout: true, minimap: { enabled: false }, tabSize: 2,
       scrollBeyondLastLine: false, wordWrap: 'on',
       quickSuggestions: { other: true, strings: true, comments: false },
+      folding: true, showFoldingControls: 'always',
     });
     instance.current = view;
     const changes = view.onDidChangeModelContent(() => onChange(view.getValue()));

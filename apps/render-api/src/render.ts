@@ -2,6 +2,7 @@ import { PDFDocument, rgb } from 'pdf-lib';
 import { load } from 'cheerio';
 import { DEFAULT_WATERMARK, type TemplateDef } from '@pdf-templates/schema';
 import { renderDocToHtml } from './astCompiler';
+import { embedPrintImages } from './printImages';
 import { convertHtmlToPdf, type GotenbergOptions } from './gotenberg';
 import { buildBodyDocument, buildHeaderFooterDocument, resolvePage } from './htmlDocument';
 
@@ -24,9 +25,10 @@ export async function renderTemplateToPdf(
     });
     return $.html();
   };
-  const headerHtml = section(template.header);
-  const footerHtml = section(template.footer);
-  let content = renderDocToHtml(template.body, data);
+  const [headerHtml, footerHtml, bodyHtml] = await embedPrintImages([
+    section(template.header), section(template.footer), renderDocToHtml(template.body, data)
+  ]);
+  let content = bodyHtml;
   if (page.watermark?.trim()) {
     const $ = load('<div class="watermark"></div>', null, false);
     const style = { ...DEFAULT_WATERMARK, ...page.watermarkStyle };

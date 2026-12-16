@@ -21,6 +21,7 @@ export const TABLE_BORDER_CSS = ['hidden','visible'].map(mode =>
   `:is(table[data-borders="${mode}"],.tableWrapper[data-borders="${mode}"]>table)>:is(tbody,thead,tfoot)>tr>:is(th,td){border:${mode === 'hidden' ? '0' : '1px solid #9ca3af'}!important}`
 ).join('');
 export const GAP_CSS = GAP_SIZES.map(px =>
+  '[data-gap-before="' + px + '"]{margin-top:' + px + 'px!important}' +
   '[data-gap-after="' + px + '"]{margin-bottom:' + px + 'px!important}'
 ).join('') + '[data-gap-after]+*{margin-top:0!important}.tableWrapper[data-gap-after]>table{margin-bottom:0!important}';
 
@@ -31,6 +32,9 @@ export const BlockSpacing = Extension.create({
       attributes: { gapAfter: { default: null,
         parseHTML: el => el.hasAttribute('data-gap-after') ? Number(el.getAttribute('data-gap-after')) : null,
         renderHTML: attrs => GAP_SIZES.includes(attrs.gapAfter) ? { 'data-gap-after': attrs.gapAfter } : {}
+      }, gapBefore:{default:null,
+        parseHTML:el=>el.hasAttribute('data-gap-before') ? Number(el.getAttribute('data-gap-before')) : null,
+        renderHTML:attrs=>GAP_SIZES.includes(attrs.gapBefore) ? {'data-gap-before':attrs.gapBefore} : {}
       } }
     }, { types:['table','dynamicMatrixTable'], attributes:{
       borders:{ default:null, parseHTML:el=>el.getAttribute('data-borders'),
@@ -52,6 +56,7 @@ export const BlockSpacing = Extension.create({
           if (node.attrs.elementBorder) attrs['data-element-border'] = '';
           if (GAP_SIZES.includes(node.attrs.elementPadding)) attrs['data-element-padding'] = String(node.attrs.elementPadding);
           if (GAP_SIZES.includes(node.attrs.gapAfter)) attrs['data-gap-after'] = String(node.attrs.gapAfter);
+          if (GAP_SIZES.includes(node.attrs.gapBefore)) attrs['data-gap-before'] = String(node.attrs.gapBefore);
           if (node.attrs.borders) attrs['data-borders'] = node.attrs.borders;
           if (Object.keys(attrs).length) decorations.push(Decoration.node(pos, pos + node.nodeSize, attrs));
         }
