@@ -31,6 +31,7 @@ it.runIf(process.env.PDF_TEST_DATABASE_URL)('isolates company copies and applies
     await migration.up({sql:(sql:string)=>pool.query(sql)});
     const integrations = createRequire(import.meta.url)('../migrations/1797120000000_application-integrations.cjs');
     await integrations.up({sql:(sql:string)=>pool.query(sql)});
+    await createRequire(import.meta.url)('../migrations/1797465600000_editor-launch-codes.cjs').up({sql:(sql:string)=>pool.query(sql)});
     const admin = await login('MASTER_ADMIN');
     const accountsMigration = createRequire(import.meta.url)('../migrations/1797292800000_master_admin_accounts.cjs');
     await accountsMigration.up({sql:(sql:string)=>pool.query(sql)});
@@ -52,7 +53,8 @@ it.runIf(process.env.PDF_TEST_DATABASE_URL)('isolates company copies and applies
     expect(additional.json()).toMatchObject({role:'master_admin',localAdmin:true});
     expect((await send('GET','/v1/admin/',additional.json().token)).statusCode).toBe(200);
     expect((await send('POST','/v1/editor/logout',additional.json().token)).statusCode).toBe(204);
-    expect((await send('GET',accounts,additional.json().token)).statusCode).toBe(401);
+    // Stateless sign-out discards the browser credentials. Issued JWTs live to expiry.
+    expect((await send('GET',accounts,additional.json().token)).statusCode).toBe(200);
     expect((await send('GET','/v1/admin/',admin)).statusCode).toBe(200);
     const post = async (path:string,payload:object) => {
       const res=await send('POST',path,admin,payload);expect(res.statusCode,res.body).toBe(200);return res.json();

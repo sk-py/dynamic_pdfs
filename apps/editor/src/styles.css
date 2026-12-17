@@ -22,6 +22,7 @@ textarea { font-family: ui-monospace, monospace; font-size: 12px; }
 .ProseMirror th, .ProseMirror td { border: 1px solid #a2a2a2; padding: 4px 6px; vertical-align: top; position: relative; min-width: 40px; }
 .ProseMirror th { background: #f4f4f4; }
 .ProseMirror .selectedCell { background: #e8e8e8; }
+.ProseMirror .editor-selected-table{outline:2px solid #444;outline-offset:2px;box-shadow:0 0 0 4px #0001}
 .ProseMirror .row-resize-handle { position:absolute; bottom:-3px; left:0; right:5px; height:7px; cursor:row-resize; touch-action:none; z-index:1; }
 .ProseMirror .row-resize-handle:hover { background:#5558; }
 .ProseMirror .tableWrapper.ProseMirror-selectednode { outline:2px solid #555; }
@@ -147,3 +148,9 @@ dialog textarea { display:block; width:100%; height:38vh; margin:10px 0 16px; pa
 .context-tools details.tool-menu>summary::after{content:'›'}
 .context-tools details.tool-menu[open]>summary::after{transform:rotate(90deg)}
 .context-tools details.tool-menu[open]>div{position:static;width:auto;max-height:none;overflow:visible;box-shadow:none;border:0;border-left:2px solid #ddd;border-radius:0;margin:2px 4px 5px 10px;padding:2px 6px}
+.editor-toast{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;align-items:center;gap:16px;max-width:min(440px,90vw);padding:12px 16px;border-radius:8px;background:#202020;color:white;box-shadow:0 4px 18px #0003}
+.editor-toast button{border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.layout-picker{display:grid;gap:8px;justify-items:start;margin:8px 0;padding:12px;border:1px solid #ddd;border-radius:8px}
+.table-picker-grid{display:grid;grid-template-columns:repeat(10,18px);gap:3px}
+.table-picker-grid button{display:block;width:18px;height:18px;min-width:0;padding:0;background:white;border:1px solid #aaa;border-radius:2px;cursor:pointer}
+.table-picker-grid button[data-filled=true]{background:#555;border-color:#333}

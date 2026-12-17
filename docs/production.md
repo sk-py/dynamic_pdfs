@@ -51,6 +51,12 @@ When upgrading from v1.0.1, existing environment keys continue working until rep
 
 ## Upgrade
 
-Back up PostgreSQL before applying schema changes. Download and extract the new tagged archive in the same directory, keep your existing `.env`, and run `sh deploy.sh "$PDF_VERSION"` with the new version. No source checkout or Node installation is required. Keep one API replica because sessions are held in memory. Users with an open editor may need to reopen it after an upgrade.
+Back up PostgreSQL before applying schema changes. Before the first JWT release, add a random signing secret to the deployment `.env` once:
+
+```sh
+grep -q '^EDITOR_JWT_SECRET=.' .env || printf '\nEDITOR_JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+```
+
+Keep this secret across upgrades and share it across API replicas. Changing it expires existing logins. Deploy the new API and editor together with `sh deploy.sh "$PDF_VERSION"` to apply the one-time launch-code migration. Users of the previous release must save their work and sign in again during this upgrade.
 
 For diagnostics, export the deployed `PDF_VERSION` and run `docker compose -f compose.prod.yml ps` or `docker compose -f compose.prod.yml logs --tail 100`. To roll back application containers, use the previous release bundle and tag only when its code supports the current schema. Restore the matching database backup if the schema change is incompatible.

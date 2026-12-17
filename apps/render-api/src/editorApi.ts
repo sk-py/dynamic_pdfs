@@ -3,6 +3,7 @@ import { registerAdmin } from './adminApi';
 import { registerPasswordLogin } from './masterAdmins';
 import { digest } from './integrations';
 import { randomBytes } from 'node:crypto';
+import { editorJwt } from './editorJwt';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { getSchema } from '@tiptap/core';
@@ -47,11 +48,16 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     if (key && hosts.has(key)) throw new Error('Host credentials must be distinct');
     if (key) hosts.set(key, id);
   }
-  const tokens = new Map<string,{ p: Principal; expires: number; launch: boolean }>();
-  const issue = (p: Principal, launch: boolean) => {
-    for (const [k,v] of tokens) if (v.expires <= Date.now()) tokens.delete(k);
+  const jwt=editorJwt();
+  const codes = new Map<string,{ p: Principal; expires: number }>();
+  const issueCode = async (p: Principal) => {
     const key = randomBytes(32).toString('base64url');
-    tokens.set(key, { p, launch, expires: Date.now() + (launch ? 60_000 : 3600_000) });
+    if(store instanceof PgStore) {
+      await store.pool.query("WITH cleanup AS (DELETE FROM editor_launch_codes WHERE expires_at<=now()) INSERT INTO editor_launch_codes VALUES ($1,$2,now()+interval '60 seconds')",[digest(key),p]);
+      return key;
+    }
+    for (const [k,v] of codes) if (v.expires <= Date.now()) codes.delete(k);
+    codes.set(key, { p, expires: Date.now() + 60_000 });
     return key;
   };
   const bearer = (req: FastifyRequest) => req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1] ?? '';
@@ -71,15 +77,21 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
   });
   const resolve = async (p:Principal) => store instanceof PgStore && !p.localAdmin ? store.resolve(p) : p;
   const principal = async (req: FastifyRequest) => {
-    const session = tokens.get(bearer(req));
-    if (!session || session.launch || session.expires <= Date.now()) fail(401, 'Open the editor again to renew your session');
-    return resolve(session.p);
+    return resolve(await jwt.verify(bearer(req),'access'));
   };
+  const sessionFor=async(p:Principal)=>({...await resolve(p),companyWorkspace:store instanceof PgStore,
+    token:await jwt.sign(p,'access'),refreshToken:await jwt.sign(p,'refresh')});
+  app.post('/v1/editor/refresh',async(req,reply)=>{
+    const p=await jwt.verify(bearer(req),'refresh');
+    await resolve(p);
+    reply.header('Cache-Control','no-store');
+    return {token:await jwt.sign(p,'access')};
+  });
   const launch = async (p: Principal) => {
     await resolve(p);
     return ({
     editorUrl: process.env.EDITOR_URL || 'http://localhost:5173/embed',
-    launchCode: issue(p, true), expiresInSeconds: 60
+    launchCode: await issueCode(p), expiresInSeconds: 60
   }); };
   app.post('/v1/editor/launches', async (req, reply) => {
     const appId = await service(req);
@@ -121,14 +133,19 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
       if (!consumed.rowCount) fail(401,'Launch code expired or invalid');
       const p = await resolve({appId:'crm',userId:'',companyId:'master-admin',role:'master_admin',authority:'MASTER_ADMIN'});
       reply.header('Cache-Control','no-store');
-      return {token:issue(p,false),...p,companyWorkspace:true};
+      return sessionFor(p);
     }
-    const code = tokens.get(launchCode);
-    if (!code?.launch || code.expires <= Date.now()) fail(401, 'Launch code expired or invalid');
-    tokens.delete(launchCode);
+    if(store instanceof PgStore) {
+      const result=await store.pool.query('DELETE FROM editor_launch_codes WHERE digest=$1 AND expires_at>now() RETURNING principal',[digest(launchCode)]);
+      if(!result.rowCount) fail(401,'Launch code expired or invalid');
+      reply.header('Cache-Control','no-store');
+      return sessionFor(result.rows[0].principal);
+    }
+    const code = codes.get(launchCode);
+    if (!code || code.expires <= Date.now()) fail(401, 'Launch code expired or invalid');
+    codes.delete(launchCode);
     reply.header('Cache-Control','no-store');
-    const p = await resolve(code.p);
-    return { token: issue(code.p, false), ...p, companyWorkspace:store instanceof PgStore };
+    return sessionFor(code.p);
   });
   const base = '/v1/templates';
   app.get(base, async req => (await store.list(await principal(req))).map(row => ({
@@ -165,14 +182,12 @@ export function registerEditor(app: FastifyInstance, store: TemplateService | Pg
     return reply.type('application/pdf').send(Buffer.from(await render(value.template, value.data)));
   });
   app.post('/v1/editor/logout', async (req,reply) => {
-    const key = bearer(req);
-    if (!tokens.get(key)?.launch) tokens.delete(key);
     return reply.code(204).send();
   });
   if (store instanceof PgStore) {
     registerPasswordLogin(app,store,name=>{
       const p:Principal = {appId:'pdf',companyId:'',userId:name,role:'master_admin',localAdmin:true};
-      return {...p,companyWorkspace:true,token:issue(p,false)};
+      return sessionFor(p);
     });
     registerAdmin(app,store,principal);
   }

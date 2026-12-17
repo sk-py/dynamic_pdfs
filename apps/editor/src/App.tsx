@@ -3,10 +3,15 @@ import { Administration } from './Administration';
 import { MasterAdminLogin } from './MasterAdminLogin';
 import { PayloadDialog } from './components/PayloadDialog';
 import { TemplateEditor } from './TemplateEditor';
-import { request, type Entry, type Session } from './api/client';
+import { request, rememberSession, restoreSession, type Entry, type Session } from './api/client';
 
 export function App() {
-  const [session, setSession] = useState<Session>();
+  const [session, setSession] = useState<Session|undefined>(restoreSession);
+  function signedIn(value:Session) {
+    rememberSession(value);
+    setEntry(undefined);setAdmin(false);setSelected(undefined);setRows(undefined);
+    setSession(value);
+  }
   const [entry, setEntry] = useState<Entry>();
   const [admin,setAdmin] = useState(false);
   type Row = { appId?:string;companyId?:string;canEdit?:boolean; id:string; name:string; revision:number; payloadPath:string };
@@ -20,14 +25,12 @@ export function App() {
   const [error, setError] = useState('');
   const embedded = window.parent !== window;
   async function signOut() {
-    try {
-      await request('/v1/editor/logout',session!.token,'POST');
-      window.location.replace('/login');
-    } catch (e) { setError((e as Error).message); }
+    rememberSession();
+    window.location.replace('/login');
   }
   async function connect(launchCode: string) {
     setError('');
-    try { setSession(await (await request('/v1/editor/session', '', 'POST', { launchCode })).json()); }
+    try { signedIn(await (await request('/v1/editor/session', '', 'POST', { launchCode })).json()); }
     catch (e) { setError((e as Error).message); }
   }
   useEffect(() => {
@@ -40,7 +43,7 @@ export function App() {
           event.data?.type === 'pdf-editor.launch' && typeof event.data.launchCode === 'string') void connect(event.data.launchCode);
     };
     window.addEventListener('message', listener);
-    for (const origin of allowed) window.parent.postMessage({type:'pdf-editor.ready'}, origin);
+    if(!session) for (const origin of allowed) window.parent.postMessage({type:'pdf-editor.ready'}, origin);
     return () => window.removeEventListener('message',listener);
   }, [embedded]);
   useEffect(() => {
@@ -67,7 +70,7 @@ export function App() {
     catch (e) { setError((e as Error).message); }
   }
   if (!session && !embedded) return <main className="library standalone-login">
-    <MasterAdminLogin signedIn={setSession} connect={connect}/>
+    <MasterAdminLogin signedIn={signedIn} connect={connect}/>
     {error && <p role="alert">{error}</p>}
   </main>;
   if (session?.companyWorkspace && session.role==='master_admin' && admin) return <Administration session={session} close={()=>setAdmin(false)}/>;

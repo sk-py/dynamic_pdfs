@@ -46,7 +46,7 @@ function openEditor(frame, { editorUrl, launchCode }) {
 }
 ```
 
-The iframe exchanges the code for a one-hour editor session. Generate a fresh launch code when retrying or renewing the session. On an expired host login, send the user through the host's usual login flow.
+The iframe exchanges the one-time code for a one-hour access JWT and a seven-day refresh JWT. The editor renews access automatically when a request encounters an expired access token. A fresh iframe launch uses the host's current identity. After seven days the user needs a fresh launch or standalone sign-in.
 
 ## 4. Render a business record
 

@@ -10,6 +10,7 @@ import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyle, FontFamily, FontSize, Color } from '@tiptap/extension-text-style';
 import { Highlight } from '@tiptap/extension-highlight';
 import { RowResize, TableLayout } from './tableLayout';
+import { RuleStyle } from './ruleStyle';
 import type { NodeViewRenderer } from '@tiptap/core';
 
 /**
@@ -27,6 +28,7 @@ export function createExtensions(opts: { resizableTables?: boolean; imageView?: 
     TextPadding,
     opts.imageView ? image.extend({addNodeView: () => opts.imageView!}) : image,
     TableLayout,
+    RuleStyle,
     ...(opts.resizableTables ? [RowResize] : []),
     Table.configure({ resizable: !!opts.resizableTables, allowTableNodeSelection:true }),
     withRepeatKey(TableRow),

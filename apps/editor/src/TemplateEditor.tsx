@@ -8,6 +8,7 @@ import { ELEMENT_BORDER_CSS } from '@pdf-templates/schema';
 import { NodeSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import { ImageUploadButton } from './components/ImageUploadButton';
+import { TablePicker, RuleForm } from './components/InsertLayout';
 import { addSampleVariable } from './sampleData';
 import { request, type Entry, type Session } from './api/client';
 
@@ -36,7 +37,15 @@ function imageView(node: DocumentNode) {
 export function TemplateEditor({ entry, session, close }: { entry: Entry; session: Session; close: () => void }) {
   const [name, setName] = useState(entry.name);
   const [saved, setSaved] = useState({ id: entry.id, revision: entry.revision });
-  const [message, setMessage] = useState('');
+  const [toast,setToast]=useState<{text:string;error:boolean}|null>(null);
+  const [layoutTool,setLayoutTool]=useState<'table'|'rule'|null>(null);
+  const editedRule=useRef<DocumentNode|null>(null);
+  const notify=(text:string,error=true)=>setToast({text,error});
+  useEffect(()=>{
+    if (!toast) return;
+    const timer=window.setTimeout(()=>setToast(null),toast.error?9000:4500);
+    return ()=>window.clearTimeout(timer);
+  },[toast]);
   const [assignments, setAssignments] = useState(entry.assignments ?? [{
     appId: session.appId, companyId: session.companyId, userId: session.userId
   }]);
@@ -50,7 +59,8 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   const frame = page.pageFrame;
   const frameInset = frame ? frame.marginMm + frame.paddingMm + frame.widthPt*25.4/72 : 0;
   const [withHeader, setWithHeader] = useState(true);
-  const [field, setField] = useState<'variable'|'matrix'|'repeat'|'url'|'image'|null>(null);
+  const [field, setField] = useState<'variable'|'matrix'|'repeat'|'url'|'editUrl'|'image'|null>(null);
+  const editImage = useRef<DocumentNode | null>(null);
   const [fieldValue, setFieldValue] = useState('');
   const sheet = page.size === 'Letter' ? [215.9,279.4] : [210,297];
   if (page.orientation === 'landscape') sheet.reverse();
@@ -113,6 +123,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   if (!editor) return null;
 
   const openField = (next: typeof field) => {
+    setLayoutTool(null);
     setField(next);
     setFieldValue('');
   };
@@ -154,13 +165,19 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   const insertField = () => {
     const key = fieldValue.trim();
     if (!key || !field) return;
-    if (field !== 'url' && !SAFE_KEY_REGEX.test(key)) return;
+    if (field === 'editUrl' && (!(editor.state.selection instanceof NodeSelection) || editor.state.selection.node !== editImage.current)) {
+      notify('Select the image again to change its URL.');
+      setField(null);
+      return;
+    }
+    if (field !== 'url' && field !== 'editUrl' && !SAFE_KEY_REGEX.test(key)) return;
     const inRepeatRow = !!editor.getAttributes('tableRow').repeatKey;
     const commands = chain();
     const inserted = field === 'variable' ? commands.insertContent({type:'variableChip',attrs:{key}}).run()
       : field === 'matrix' ? commands.insertContent({type:'dynamicMatrixTable',attrs:{dataKey:key,withHeader}}).run()
       : field === 'repeat' ? commands.updateAttributes('tableRow',{repeatKey:key}).run()
       : field === 'image' ? commands.setImage({src:'{{'+key+'}}', width:IMAGE_SIZE_WIDTHS.medium}).run()
+      : field === 'editUrl' ? commands.updateAttributes('image',{src:key}).run()
       : commands.setImage({src:key}).run();
     if (!inserted) return;
     setField(null);
@@ -169,7 +186,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
       setDataText(addSampleVariable(dataText, key, field === 'matrix'));
     } catch (error) {
       const reason = error instanceof SyntaxError ? 'Sample data contains invalid JSON.' : (error as Error).message;
-      setMessage('Variable inserted. ' + reason + ' Add the sample field manually.');
+      notify('Variable inserted. ' + reason + ' Add the sample field manually.');
     }
   };
   const setRepeat = () => {
@@ -189,6 +206,14 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   const imageWidth = imageSelected ? Number(editor.getAttributes('image').width) || undefined : undefined;
   const table = borderTargets.find(({node})=>node.type.name === 'table' || node.type.name === 'dynamicMatrixTable');
   const tableType = table?.node.type.name ?? 'table';
+  let tableName = table?.node.attrs.dataKey;
+  if (table && !tableName) {
+    let number = 1;
+    doc.nodesBetween(0,table.pos,(node,pos)=>{
+      if (pos < table.pos && ['table','dynamicMatrixTable'].includes(node.type.name)) number++;
+    });
+    tableName = 'Table ' + number;
+  }
   const hasTable = !!table;
   const cell = borderTargets.find(({node})=>node.type.name === 'tableCell' || node.type.name === 'tableHeader');
   const paragraph = borderTargets.find(({node})=>node.type.name === 'paragraph' || node.type.name === 'heading');
@@ -215,16 +240,16 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   }
   async function save() {
     setStatus({kind:'busy'});
-    setMessage('');
+    setToast(null);
     try {
       const path = '/v1/templates' + (saved.id ? '/' + saved.id : '');
       const res = await request(path, session.token, saved.id ? 'PUT' : 'POST', {
         ...draft(), revision: saved.revision, assignments: !session.companyWorkspace && session.role === 'master_admin' ? assignments : undefined
       });
       setSaved(await res.json());
-      setMessage('Template saved');
+      notify('Template saved',false);
       setStatus({kind:'idle'});
-    } catch (e) { setStatus({kind:'error', msg:(e as Error).message}); }
+    } catch (e) { setStatus({kind:'idle'}); notify((e as Error).message); }
   }
   async function preview() {
     const version = layoutVersion.current;
@@ -240,7 +265,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
       setPdfUrl(url);
       setStatus({ kind: 'idle' });
     } catch (e) {
-      setStatus({ kind: 'error', msg: (e as Error).message });
+      setStatus({kind:'idle'}); notify((e as Error).message);
     }
   }
 
@@ -267,7 +292,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         <label className="editor-title">Template name<input value={name} onChange={e => setName(e.target.value)} /></label>
         </fieldset>
         <nav aria-label="Document section">{(['header','body','footer'] as const).map(key =>
-          <button key={key} aria-pressed={part === key} onClick={() => {setPart(key); setField(null);}}>{key}</button>)}</nav>
+          <button key={key} aria-pressed={part === key} onClick={() => {setPart(key); setField(null);setLayoutTool(null);}}>{key}</button>)}</nav>
         <label className="guide-toggle"><input type="checkbox" checked={showMargins} onChange={e => setShowMargins(e.target.checked)} /> Show margin guides</label>
         <fieldset className="document-controls" disabled={entry.canEdit===false}>
         <style>{GAP_CSS + TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}</style>
@@ -294,9 +319,11 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <span className="sep" />
           <TextTools key={part} editor={editor} />
           {menu?.more && <span className="menu-heading">Tables</span>}
-          <details className="tool-menu"><summary>Table</summary><div>
-          <label><input type="checkbox" checked={withHeader} onChange={e => setWithHeader(e.target.checked)} /> Include header in new tables</label>
-          <B onClick={() => chain().insertTable({ rows: 2, cols: 3, withHeaderRow: withHeader }).run()}>Insert table</B>
+          <details className="tool-menu"><summary>Table{table && ' ('+tableName+')'}</summary><div>
+          <B onClick={() => {
+            if(toolbar.current) for(const details of toolbar.current.querySelectorAll('details[open]'))details.removeAttribute('open');
+            setField(null);setLayoutTool('table');
+          }}>Insert table</B>
           <B disabled={!table} onClick={()=>table && chain().setNodeSelection(table.pos).run()}>Select whole table</B>
           <B disabled={!hasTable} onClick={() => tableType === 'table' ? chain().toggleHeaderRow().run() : chain().updateAttributes(tableType,{withHeader:editor.getAttributes(tableType).withHeader === false}).run()}>Toggle header row</B>
           <label>Table borders<select disabled={!table} value={table?.node.attrs.borders ?? ''} onChange={e => table && setAttribute(table.pos,'borders',e.target.value || null)}>
@@ -337,9 +364,24 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           {menu?.more && <span className="menu-heading">Insert</span>}
           <B onClick={() => openField('variable')}>{'{{ }} Variable'}</B>
           <B onClick={() => openField('matrix')}>Dynamic table</B>
-          <B onClick={() => openField('url')}>Image URL</B>
-          <B onClick={() => openField('image')}>Dynamic image</B>
+          <B onClick={()=>{
+            editedRule.current=selection instanceof NodeSelection && selection.node.type.name==='horizontalRule'?selection.node:null;
+            setField(null);setLayoutTool('rule');
+          }}>{editor.isActive('horizontalRule')?'Format horizontal line':'Horizontal line'}</B>
+          <details className="tool-menu"><summary>Add image</summary><div onClick={e=>{
+            if ((e.target as Element).closest('button')) e.currentTarget.closest('details')!.open=false;
+          }}>
+          <B onClick={() => openField('url')}>Remote image URL</B>
+          <B onClick={() => openField('image')}>Dynamic image variable</B>
           <ImageUploadButton editor={editor} />
+          </div></details>
+          {selection instanceof NodeSelection && selection.node.type.name==='image' && /^https?:\/\//i.test(selection.node.attrs.src) &&
+            <B onClick={()=>{
+              editImage.current=selection.node;
+              setLayoutTool(null);
+              setField('editUrl');
+              setFieldValue(selection.node.attrs.src);
+            }}>Change image URL</B>}
           {imageSelected && <>
           <B onClick={() => chain().setImageSmall().run()} disabled={!imageSelected} active={isImageWidth(IMAGE_SIZE_WIDTHS.small)} title="Click an image first">Small image</B>
           <B onClick={() => chain().setImageMedium().run()} disabled={!imageSelected} active={isImageWidth(IMAGE_SIZE_WIDTHS.medium)} title="Click an image first">Medium image</B>
@@ -398,11 +440,22 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
             <option value="">Default</option>{GAP_SIZES.map(px=><option value={px} key={px}>{px} px</option>)}
           </select></label>
         </div>}
+        {layoutTool==='table' && <TablePicker initialHeader={withHeader} cancel={()=>setLayoutTool(null)} insert={(rows,cols,header)=>{
+          if(chain().insertTable({rows,cols,withHeaderRow:header}).run()){setWithHeader(header);setLayoutTool(null)}
+          else notify('A table cannot be inserted at this position.');
+        }}/>}
+        {layoutTool==='rule' && <RuleForm key={editedRule.current?'edit':'insert'} attrs={editedRule.current?.attrs ?? {}} cancel={()=>setLayoutTool(null)} apply={attrs=>{
+          if(editedRule.current && (!(selection instanceof NodeSelection) || selection.node!==editedRule.current)){
+            notify('Select the line again to format it.');setLayoutTool(null);return;
+          }
+          const ok=editedRule.current?chain().updateAttributes('horizontalRule',attrs).run():chain().insertContent({type:'horizontalRule',attrs}).run();
+          if(ok)setLayoutTool(null);else notify('A horizontal line cannot be placed here.');
+        }}/>}
         {field && <form className="insert-field" onSubmit={e => {e.preventDefault(); insertField();}}>
-          <label>{{variable:'Variable key',matrix:'Table data key',repeat:'Row array key',url:'Image URL',image:'Image URL variable'}[field]}
-            <input autoFocus key={field} required type="text"
-              pattern={field === 'url' ? undefined : SAFE_KEY_REGEX.source}
-              placeholder={{variable:'customer.name',matrix:'table',repeat:'items',url:'https://example.com/logo.png',image:'company.logoUrl'}[field]}
+          <label>{{variable:'Variable key',matrix:'Table data key',repeat:'Row array key',url:'Image URL',editUrl:'Change image URL',image:'Image URL variable'}[field]}
+            <input autoFocus key={field} required type={field==='editUrl'?'url':'text'}
+              pattern={field === 'editUrl' ? '[Hh][Tt][Tt][Pp][Ss]?://.+' : field === 'url' ? undefined : SAFE_KEY_REGEX.source}
+              placeholder={{variable:'customer.name',matrix:'table',repeat:'items',url:'https://example.com/logo.png',editUrl:'https://example.com/logo.png',image:'company.logoUrl'}[field]}
               value={fieldValue} onChange={e => setFieldValue(e.target.value)} /></label>
           {field === 'matrix' && <label><input type="checkbox" checked={withHeader} onChange={e => setWithHeader(e.target.checked)} /> Include header</label>}
           <button type="submit">Apply</button><button type="button" onClick={() => setField(null)}>Cancel</button>
@@ -496,8 +549,9 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         </details>}
         <button ref={saveButton} className="primary" disabled={status.kind === 'busy' || entry.canEdit===false} onClick={save}>Save template</button>
         </fieldset>
-        <output>{message}</output>
-        {status.kind === 'error' && <p className="error">{status.msg}</p>}
+        {toast && <div className="editor-toast" role={toast.error?'alert':'status'}>
+          <span>{toast.text}</span><button type="button" aria-label="Dismiss notification" onClick={()=>setToast(null)}>×</button>
+        </div>}
       </section>
       <section className="right">
         <header className="preview-bar"><h2>PDF preview</h2><button ref={previewButton} type="button" className="secondary" onClick={preview} disabled={status.kind === 'busy'}>

@@ -1,5 +1,5 @@
 import { Extension } from '@tiptap/core';
-import { Plugin } from '@tiptap/pm/state';
+import { NodeSelection, Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 export const TableLayout = Extension.create({
@@ -29,6 +29,20 @@ export const RowResize = Extension.create({
     return [new Plugin({props:{decorations:state=>{
       if (!this.editor.isEditable) return null;
       const handles:Decoration[] = [];
+      const {selection}=state;
+      const isTable=(name:string)=>name==='table' || name==='dynamicMatrixTable';
+      let selectedPos:number | undefined;
+      if (selection instanceof NodeSelection && isTable(selection.node.type.name)) selectedPos=selection.from;
+      else for (let depth=selection.$from.depth;depth>0;depth--) {
+        if (isTable(selection.$from.node(depth).type.name)) {
+          selectedPos=selection.$from.before(depth);
+          break;
+        }
+      }
+      if (selectedPos!==undefined) {
+        const size=state.doc.nodeAt(selectedPos)!.nodeSize;
+        handles.push(Decoration.node(selectedPos,selectedPos+size,{class:'editor-selected-table'}));
+      }
       state.doc.descendants((row,pos)=>{
         if (row.type.name!=='tableRow' || !row.lastChild) return;
         const cell = row.lastChild;

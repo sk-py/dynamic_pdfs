@@ -95,6 +95,19 @@ it('reserves header clearance and preserves empty lines in each print document',
   }});
 });
 
+it('prints horizontal line formatting and preserves plain legacy rules', async () => {
+  const { renderDocToHtml } = await import('../src/astCompiler');
+  const html = renderDocToHtml({type:'doc',content:[
+    {type:'horizontalRule'}, {type:'horizontalRule',attrs:{length:55,thickness:3,ruleColor:'#334455',placement:'right'}}
+  ]},{});
+  expect(html).toContain('<hr>');
+  expect(html).toMatch(/width:\s*55%/);
+  expect(html).toMatch(/border-width:\s*3px 0px 0px/);
+  expect(html).toMatch(/border-top-style:\s*solid/);
+  expect(html).toMatch(/margin-left:\s*auto/);
+  expect(html).toContain('#334455');
+});
+
 it('includes configured watermark appearance in the print document', async () => {
   const files = await documents({watermark:'DRAFT',watermarkStyle:{opacity:40,tilt:10,size:72,color:'#123456'}});
   const html = files.get('index.html');
