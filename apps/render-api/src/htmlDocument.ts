@@ -58,8 +58,8 @@ export function applyPageTokens(html: string): string {
 const FONT_STACK = `"Noto Sans","DejaVu Sans","Liberation Sans",Arial,sans-serif`;
 
 function sectionTableStyles(scope: string): string {
-  return `${scope} table{width:100%;border-collapse:collapse;margin:0}
-  ${scope} :is(td,th){border:0;padding:0 6px;vertical-align:middle}
+  return `${scope} table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0}
+  ${scope} :is(td,th){border:0;padding:0 6px;vertical-align:middle;overflow-wrap:anywhere}
   ${scope} th{background:transparent}`;
 }
 
@@ -76,8 +76,8 @@ export function buildBodyDocument(innerHtml: string, bodyBorder = false): string
   h1{font-size:18px;margin:.4em 0 .3em}
   h2{font-size:14px;margin:.6em 0 .3em}
   h3{font-size:12px;margin:.45em 0 .25em}
-  table{border-collapse:collapse;width:100%;margin:0 0 .5em}
-  th,td{border:1px solid #9ca3af;padding:2px 4px;text-align:left;vertical-align:top;line-height:1.2}
+  table{border-collapse:collapse;table-layout:fixed;width:100%;margin:0 0 .5em}
+  th,td{border:1px solid #9ca3af;padding:2px 4px;text-align:left;vertical-align:top;line-height:1.2;overflow-wrap:anywhere}
   th{background:#f1f5f9}
   ${sectionTableStyles(':is(header,footer)')}
   ${TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}

@@ -9,7 +9,9 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import { ImageUploadButton } from './components/ImageUploadButton';
 import { TablePicker, RuleForm } from './components/InsertLayout';
+import { PaneDivider } from './components/PaneDivider';
 import { addSampleVariable } from './sampleData';
+import {planRename,references,type Section} from './renameVariable';
 import { request, type Entry, type Session } from './api/client';
 
 const SamplePayloadEditor = lazy(() => import('./components/SamplePayloadEditor'));
@@ -36,6 +38,8 @@ function imageView(node: DocumentNode) {
 
 export function TemplateEditor({ entry, session, close }: { entry: Entry; session: Session; close: () => void }) {
   const [name, setName] = useState(entry.name);
+  const [pane,setPane]=useState<'both'|'editor'|'preview'>('both');
+  const [editorShare,setEditorShare]=useState(50);
   const [saved, setSaved] = useState({ id: entry.id, revision: entry.revision });
   const [toast,setToast]=useState<{text:string;error:boolean}|null>(null);
   const [layoutTool,setLayoutTool]=useState<'table'|'rule'|null>(null);
@@ -50,6 +54,11 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     appId: session.appId, companyId: session.companyId, userId: session.userId
   }]);
   const [dataText, setDataText] = useState(JSON.stringify(entry.sample, null, 2));
+  const [rename,setRename]=useState<{name:string;all:boolean}|null>(null);
+  const renameDialog=useRef<HTMLDialogElement>(null);
+  const undoRenames=useRef<Array<{ready:(text:string)=>boolean;undo:()=>void}>>([]);
+  const undoButton=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{if(rename && !renameDialog.current?.open)renameDialog.current?.showModal()},[rename]);
   const [loadSampleEditor, setLoadSampleEditor] = useState(false);
   const [page, setPage] = useState<PageSettings>(entry.template.page ?? {});
   const watermarkStyle = { ...DEFAULT_WATERMARK, ...page.watermarkStyle };
@@ -103,6 +112,11 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     function shortcut(event:KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
       const key = event.key.toLowerCase();
+      if(key==='z' && undoButton.current && !undoButton.current.disabled &&
+          (event.target as Element)?.closest('.ProseMirror,.monaco-editor,.document-controls') &&
+          (!(event.target as Element).closest('input,textarea') || (event.target as Element).closest('.monaco-editor'))){
+        event.preventDefault();event.stopPropagation();undoButton.current.click();return;
+      }
       if (key !== 's' && key !== 'p') return;
       event.preventDefault();
       event.stopPropagation();
@@ -131,6 +145,41 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
 
 
   const { doc, selection } = editor.state;
+  const chip=selection instanceof NodeSelection && selection.node.type.name==='variableChip'?selection.node:null;
+  const editors={header:header!,body:body!,footer:footer!};
+  const sections=Object.keys(editors) as Section[];
+  function prepareRename() {
+    if(!rename || !chip)return;
+    const refs=references({header:header!.state.doc,body:body!.state.doc,footer:footer!.state.doc});
+    const selected=refs.find(ref=>ref.section===part && ref.pos===selection.from);
+    if(!selected)throw Error('Select a variable to rename.');
+    return planRename(refs,selected,dataText,rename.name.trim(),rename.all);
+  }
+  let plan:ReturnType<typeof prepareRename>;
+  let renameError='';
+  try {plan=prepareRename()}catch(e){renameError=(e as Error).message}
+  function applyRename() {
+    if(!plan)return;
+    const {changes,text}=plan;
+    function update(reverse:boolean){
+      for(const section of sections){
+        const target=editors[section];
+        const tr=target.state.tr;
+        for(const ref of changes.filter(ref=>ref.section===section)){
+          const original=ref.attr==='src'?'{{'+ref.key+'}}':ref.key;
+          tr.setNodeAttribute(ref.pos,ref.attr,reverse?original:ref.value);
+        }
+        if(tr.docChanged)target.view.dispatch(tr.setMeta('addToHistory',false));
+      }
+      setDataText(reverse?dataText:text);
+      layoutVersion.current++;setPdfUrl(null);
+    }
+    update(false);
+    const after=sections.map(s=>editors[s].state.doc);
+    undoRenames.current.push({ready:value=>value===text && sections.every((s,i)=>editors[s].state.doc.eq(after[i])),undo:()=>update(true)});
+    setRename(null);notify('Variable updated',false);
+  }
+  function openRename(){if(chip){setMenu(null);setRename({name:chip.attrs.key,all:false})}}
   const borderTargets = [];
   if (selection instanceof NodeSelection) borderTargets.push({node:selection.node, pos:selection.from});
   for (let depth = selection.$from.depth; depth > 0; depth--) {
@@ -283,11 +332,14 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     return button && <B key={key} active={button.classList.contains('active') || button.getAttribute('aria-pressed')==='true'}
       disabled={button.disabled} onClick={()=>button.click()}>{commandNames[key] ?? key}</B>;
   };
-  const menuPosition = menu ? {left:menu.x,top:menu.y,maxHeight:`calc(100dvh - ${menu.y+8}px)`} : undefined;
+  const menuPosition = menu ? {left:Math.max(4,Math.min(menu.x,window.innerWidth-(menu.more?360:240)-8)),top:menu.y,maxHeight:`calc(100dvh - ${menu.y+8}px)`} : undefined;
   return (
-    <div className="layout">
-      <section className="left">
+    <div className="layout" data-pane={pane} style={{'--editor-share':editorShare+'%'} as React.CSSProperties}>
+      <section className="left" hidden={pane==='preview'}>
+        <div className="pane-actions">
         <button className="back" onClick={close}>Back to library</button>
+        <button onClick={()=>{setMenu(null);setPane(pane==='both'?'preview':'both')}}>{pane==='both'?'Hide editor':'Show preview'}</button>
+        </div>
         <fieldset className="document-controls" disabled={entry.canEdit===false}>
         <label className="editor-title">Template name<input value={name} onChange={e => setName(e.target.value)} /></label>
         </fieldset>
@@ -299,6 +351,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         {menu && !menu.more && <div className="editor-popup" aria-label="Editing options" style={menuPosition}>
           {availableRecent.length>0 && <><span className="menu-heading">Recently used</span>{availableRecent.map(menuCommand)}</>}
           <span className="menu-heading">General options</span>
+          {chip && <B onClick={openRename}>Change variable…</B>}
           {['Bold','Italic','Underline','Left','Center','Right','Insert table'].map(menuCommand)}
           <button type="button" className="menu-next" onMouseDown={e=>e.preventDefault()} onClick={()=>setMenu({...menu,more:true})}>More <span aria-hidden="true">›</span></button>
         </div>}
@@ -363,6 +416,10 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <span className="sep" />
           {menu?.more && <span className="menu-heading">Insert</span>}
           <B onClick={() => openField('variable')}>{'{{ }} Variable'}</B>
+          {chip && <B onClick={openRename}>Change variable…</B>}
+          {undoRenames.current.length>0 && <button type="button" ref={undoButton}
+            disabled={!undoRenames.current.at(-1)?.ready(dataText)}
+            onClick={()=>{const change=undoRenames.current.at(-1);if(change?.ready(dataText)){undoRenames.current.pop();change.undo();notify('Variable change undone',false)}}}>Undo variable change</button>}
           <B onClick={() => openField('matrix')}>Dynamic table</B>
           <B onClick={()=>{
             editedRule.current=selection instanceof NodeSelection && selection.node.type.name==='horizontalRule'?selection.node:null;
@@ -451,6 +508,17 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           const ok=editedRule.current?chain().updateAttributes('horizontalRule',attrs).run():chain().insertContent({type:'horizontalRule',attrs}).run();
           if(ok)setLayoutTool(null);else notify('A horizontal line cannot be placed here.');
         }}/>}
+        {rename && <dialog ref={renameDialog} aria-label="Change variable" onCancel={()=>setRename(null)}>
+          <form onSubmit={e=>{e.preventDefault();applyRename()}}>
+            <h2>Change variable</h2><p>Current key: <code>{chip?.attrs.key}</code></p>
+            <label>New key<input autoFocus value={rename.name} onFocus={e=>e.target.select()} onChange={e=>setRename({...rename,name:e.target.value})}/></label>
+            <label>Apply to<select value={rename.all?'all':'one'} onChange={e=>setRename({...rename,all:e.target.value==='all'})}>
+              <option value="one">Change this occurrence</option><option value="all">Rename everywhere in this template</option>
+            </select></label>
+            <p aria-live="polite">{renameError || (plan && (plan.changes.length+' reference(s) will change.'))}</p>
+            <button type="button" onClick={()=>setRename(null)}>Cancel</button> <button className="primary" disabled={!plan}>Apply</button>
+          </form>
+        </dialog>}
         {field && <form className="insert-field" onSubmit={e => {e.preventDefault(); insertField();}}>
           <label>{{variable:'Variable key',matrix:'Table data key',repeat:'Row array key',url:'Image URL',editUrl:'Change image URL',image:'Image URL variable'}[field]}
             <input autoFocus key={field} required type={field==='editUrl'?'url':'text'}
@@ -472,7 +540,9 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
               if(entry.canEdit===false)return;
               e.preventDefault();
               const hit=editor.view.posAtCoords({left:e.clientX,top:e.clientY});
-              if(hit && (hit.pos<editor.state.selection.from || hit.pos>editor.state.selection.to)){
+              if(hit && hit.inside>=0 && editor.state.doc.nodeAt(hit.inside)?.type.name==='variableChip'){
+                editor.commands.setNodeSelection(hit.inside);
+              }else if(hit && (hit.pos<editor.state.selection.from || hit.pos>editor.state.selection.to)){
                 const atom=hit.inside>=0 && editor.state.doc.nodeAt(hit.inside);
                 if(atom && atom.isAtom && !atom.isText)editor.commands.setNodeSelection(hit.inside);
                 else editor.commands.setTextSelection(hit.pos);
@@ -553,8 +623,9 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <span>{toast.text}</span><button type="button" aria-label="Dismiss notification" onClick={()=>setToast(null)}>×</button>
         </div>}
       </section>
-      <section className="right">
-        <header className="preview-bar"><h2>PDF preview</h2><button ref={previewButton} type="button" className="secondary" onClick={preview} disabled={status.kind === 'busy'}>
+      {pane==='both' && <PaneDivider size={editorShare} resize={setEditorShare}/>}
+      <section className="right" hidden={pane==='editor'}>
+        <header className="preview-bar"><h2>PDF preview</h2><button onClick={()=>setPane(pane==='both'?'editor':'both')}>{pane==='both'?'Hide preview':'Show editor'}</button><button ref={previewButton} type="button" className="secondary" onClick={preview} disabled={status.kind === 'busy'}>
           {status.kind === 'busy' ? 'Generating...' : 'Preview PDF'}
         </button></header>
         {pdfUrl ? <iframe title="PDF preview" src={pdfUrl} /> : <p className="hint">Click Preview PDF to render the current layout.</p>}

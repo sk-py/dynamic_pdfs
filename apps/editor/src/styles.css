@@ -1,6 +1,14 @@
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, sans-serif; color: #111; }
-.layout { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(420px, 1fr); height: 100vh; }
+.layout { display:grid; grid-template-columns:minmax(0,var(--editor-share,50%)) 10px minmax(0,1fr); height:100dvh; }
+.layout[data-pane]:not([data-pane=both]){grid-template-columns:minmax(0,1fr)}
+.layout > section[hidden]{display:none}
+.pane-actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pane-divider{display:grid;place-items:center;cursor:col-resize;touch-action:none;background:#eee}
+.pane-divider::after{content:'';height:38px;width:3px;border-radius:4px;background:#999}
+.pane-divider:is(:hover,:focus-visible)::after{background:#333}
+.layout.resizing iframe{pointer-events:none}
+.layout.resizing{user-select:none}
 .layout > .left { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid #ddd; }
 .layout > .right { background: #e7e7e7; }
 .layout > .right iframe { width: 100%; height: 100%; border: 0; }
@@ -18,7 +26,9 @@ textarea { font-family: ui-monospace, monospace; font-size: 12px; }
 
 /* A4-ish page look: ROUGH guide only; the real layout comes from the server preview. */
 .page .ProseMirror { width: 100%; max-width: 794px; min-height: 400px; margin: 0 auto; padding: 32px; background: #fff; border: 1px solid #ccc; box-shadow: 0 1px 4px rgba(0,0,0,.1); outline: none; }
-.ProseMirror table { border-collapse: collapse; width: 100%; margin: 0 0 1em; }
+.ProseMirror table { border-collapse: collapse; table-layout:fixed; width: 100%; margin: 0 0 1em; }
+.ProseMirror :is(td,th){overflow-wrap:anywhere}
+.ProseMirror :is(td,th) .variable-chip{white-space:normal;overflow-wrap:anywhere}
 .ProseMirror th, .ProseMirror td { border: 1px solid #a2a2a2; padding: 4px 6px; vertical-align: top; position: relative; min-width: 40px; }
 .ProseMirror th { background: #f4f4f4; }
 .ProseMirror .selectedCell { background: #e8e8e8; }
@@ -46,7 +56,11 @@ nav button[aria-pressed=true] { background:#454545; color:white; }
 .assignment { flex-wrap:wrap; margin-bottom:8px; }
 .assignment input { width:120px; }
 .library .primary,.layout > .left .primary { padding:10px 16px; }
-@media(max-width:850px){ .layout { grid-template-columns:1fr; height:auto; } .layout > .right { min-height:65vh; } .layout > .right iframe {height:65vh;} }
+@media(max-width:850px){
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,var(--editor-share,50%)) 10px minmax(0,1fr)}
+  .layout[data-pane]:not([data-pane=both]){grid-template-rows:minmax(0,1fr)}
+  .pane-divider{cursor:row-resize}.pane-divider::after{width:38px;height:3px}
+}
 
 .toolbar { align-items:center; gap:3px; padding:6px; border:1px solid #e4e4e4; border-radius:9px; box-shadow:0 1px 3px #1818180c; }
 .toolbar button,.tool-menu summary { border:0; background:transparent; border-radius:5px; padding:6px 8px; font-size:12px; color:#272727; cursor:pointer; }
@@ -125,7 +139,8 @@ dialog textarea { display:block; width:100%; height:38vh; margin:10px 0 16px; pa
 .preview-bar { padding:12px 18px; background:#fff; border-bottom:1px solid #ddd; }
 .layout > .right iframe { flex:1; min-height:0; }
 .hint { margin:auto; text-align:center; font-size:14px; }
-@media(max-width:850px){ .layout > .right {min-height:65vh;} .layout > .right iframe {min-height:65vh;} }
+.layout > section,.paper-sheet .page,.paper-sheet .ProseMirror{min-width:0}
+.preview-bar{flex-wrap:wrap}
 @media(max-width:540px){ .template-row { grid-template-columns:minmax(0,1fr) auto; gap:12px; } .row-actions { grid-column:1/-1; } }
 
 .document-controls { border:0; margin:0; padding:0; min-width:0; display:flex; flex-direction:column; gap:12px; }
@@ -148,6 +163,11 @@ dialog textarea { display:block; width:100%; height:38vh; margin:10px 0 16px; pa
 .context-tools details.tool-menu>summary::after{content:'›'}
 .context-tools details.tool-menu[open]>summary::after{transform:rotate(90deg)}
 .context-tools details.tool-menu[open]>div{position:static;width:auto;max-height:none;overflow:visible;box-shadow:none;border:0;border-left:2px solid #ddd;border-radius:0;margin:2px 4px 5px 10px;padding:2px 6px}
+.toolbar.context-tools{width:min(360px,calc(100vw - 12px));overflow-wrap:anywhere}
+.context-tools :is(details,form,label,input,select,button){box-sizing:border-box;max-width:100%;min-width:0}
+.context-tools :is(label,form){flex-wrap:wrap}
+.context-tools details.tool-menu[open]>div{grid-template-columns:minmax(0,1fr)}
+.context-tools button,.context-tools summary{white-space:normal}
 .editor-toast{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;align-items:center;gap:16px;max-width:min(440px,90vw);padding:12px 16px;border-radius:8px;background:#202020;color:white;box-shadow:0 4px 18px #0003}
 .editor-toast button{border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
 .layout-picker{display:grid;gap:8px;justify-items:start;margin:8px 0;padding:12px;border:1px solid #ddd;border-radius:8px}
