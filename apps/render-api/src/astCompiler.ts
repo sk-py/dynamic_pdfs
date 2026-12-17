@@ -4,6 +4,7 @@ import {
   SAFE_HEX_COLOR_REGEX,
   SAFE_KEY_REGEX,
   IMAGE_LABEL_PLACEMENTS,
+  matrixStyle,
   createExtensions,
   type JSONNode,
 } from '@pdf-templates/schema';
@@ -124,8 +125,10 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
       const raw = isPlainObject(row) && col && has(row, String(col.key)) ? row[String(col.key)] : null;
       return {
         type: 'tableCell',
-        attrs: { verticalAlign:node.attrs?.verticalAlign, style: `font-size: ${fontSize};` },
-        content: matrixCell(raw, col, row),
+        attrs: { verticalAlign:node.attrs?.verticalAlign, style: Object.entries({
+          fontSize, ...matrixStyle((col as MatrixColumn & {textStyle?:unknown})?.textStyle, isPlainObject(raw) && raw.textStyle)
+        }).map(([key,value])=>key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+': '+value+';').join(' ') },
+        content: matrixCell(col?.type !== 'image' && isPlainObject(raw) && has(raw,'value') ? raw.value : raw, col, row),
       };
     }),
   }));

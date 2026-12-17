@@ -4,7 +4,7 @@ import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import 'monaco-editor/editor/contrib/suggest/browser/suggestController';
 import 'monaco-editor/editor/contrib/find/browser/findController';
 import 'monaco-editor/editor/contrib/folding/browser/folding';
-import { IMAGE_LABEL_PLACEMENTS } from '@pdf-templates/schema';
+import { IMAGE_LABEL_PLACEMENTS, matrixStyleOptions } from '@pdf-templates/schema';
 import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 
@@ -22,14 +22,20 @@ const imageOptions = {
   imageHeight: { type: 'number', description: 'Image height in pixels.' },
 };
 
+const textStyle = { type:'object', properties:{
+  ...Object.fromEntries(Object.entries(matrixStyleOptions).map(([key,values])=>[key,{enum:values}])),
+  color:{type:'string',examples:['#222222']}, backgroundColor:{type:'string',examples:['#eeeeee']},
+  fontSize:{type:'string',examples:['14px']},
+} };
+
 jsonDefaults.setDiagnosticsOptions({
   ...jsonDefaults.diagnosticsOptions,
   schemas: [{
     uri: 'inmemory://schemas/sample-payload.json', fileMatch: ['*'],
     schema: { additionalProperties: { properties: {
-      rows: { items: { properties: imageOptions } },
+      rows: { items: { properties: imageOptions, additionalProperties:{properties:{value:{},textStyle,...imageOptions}} } },
       columns: { items: { properties: {
-        key: { type: 'string' }, label: { type: 'string' }, value:{type:'string',description:'Column heading when label is omitted.'}, type: { examples: ['image'] }, ...imageOptions,
+        key: { type: 'string' }, label: { type: 'string' }, value:{type:'string',description:'Column heading when label is omitted.'}, type: { examples: ['image'] }, textStyle, ...imageOptions,
       } } },
     } } },
   }],

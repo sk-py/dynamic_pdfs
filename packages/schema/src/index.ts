@@ -5,3 +5,4 @@ export * from './extensions';
 export * from './text';
 
 export * from './spacing';
+export * from './matrixStyle';

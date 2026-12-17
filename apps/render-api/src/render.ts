@@ -45,6 +45,11 @@ export async function renderTemplateToPdf(
   }
   const body = buildBodyDocument(content, page.bodyBorder);
   const dimensions = resolvePage(page);
+  // Chromium places margin documents outside body flow. Reserve the trailing
+  // header block's spacing in the page margin as well (96 CSS pixels/inch).
+  const headerGap = Number(template.header?.content?.at(-1)?.attrs?.gapAfter);
+  if (headerHtml && headerGap > 0 && headerGap <= 100) dimensions.marginTop += headerGap / 96;
+  if (headerHtml && page.headerGapMm) dimensions.marginTop += page.headerGapMm / 25.4;
   const frame = page.pageFrame;
   const insetPt = frame ? (frame.marginMm + frame.paddingMm) * 72 / 25.4 + frame.widthPt : 0;
   dimensions.paperWidth -= 2 * insetPt / 72;

@@ -16,7 +16,7 @@ import type { NodeViewRenderer } from '@tiptap/core';
  * ONE schema for editor and backend. If a node/attribute isn't in here, ProseMirror silently drops it,
  * so editor and server must never define their own copies.
  */
-export function createExtensions(opts: { resizableTables?: boolean; imageView?: NodeViewRenderer } = {}) {
+export function createExtensions(opts: { resizableTables?: boolean; imageView?: NodeViewRenderer; matrixView?: NodeViewRenderer } = {}) {
   const image = withImageLayout(Image);
   return [
     StarterKit.configure({ link: { openOnClick: false } }),
@@ -33,7 +33,7 @@ export function createExtensions(opts: { resizableTables?: boolean; imageView?: 
     withCellStyle(TableHeader),
     withCellStyle(TableCell),
     VariableChip,
-    DynamicMatrixTable,
+    opts.matrixView ? DynamicMatrixTable.extend({addNodeView:()=>opts.matrixView!}) : DynamicMatrixTable,
     TextAlign.configure({
     types: ['paragraph', 'heading'],
   }),

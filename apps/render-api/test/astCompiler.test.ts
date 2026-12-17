@@ -96,6 +96,16 @@ describe('matrix table', () => {
   const matrixDoc = (attrs: any = {}) => doc({ type: 'dynamicMatrixTable', attrs: { dataKey: 'm', ...attrs } });
   const data = { m: { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [{ a: 1, b: null }] } };
 
+  it('inherits column formatting and overrides individual cell properties', () => {
+    const html = renderDocToHtml(matrixDoc(), { m: {
+      columns:[{key:'a',textStyle:{fontWeight:'bold',textAlign:'right',color:'#333'}}],
+      rows:[{a:{value:0,textStyle:{color:'#abc',fontStyle:'italic',position:'fixed'}}}]
+    }});
+    expect(html).toContain('<p>0</p>');
+    for (const css of ['font-weight: bold','text-align: right','color: #abc','font-style: italic']) expect(html).toContain(css);
+    expect(html).not.toContain('position: fixed');
+  });
+
   it('keeps borderless data rows when headings are disabled', () => {
     const template = matrixDoc({withHeader:false,borders:'hidden'});
     const html = renderDocToHtml(template,data);

@@ -69,6 +69,7 @@ export function buildBodyDocument(innerHtml: string, bodyBorder = false): string
   body{font-family:${FONT_STACK};font-size:11px;line-height:1.25;color:#111}
   ${bodyBorder ? 'body::after{content:"";position:fixed;inset:0;border:1px solid #222;pointer-events:none}' : ''}
   p{margin:0 0 .25em;white-space:pre-wrap}
+  p:empty::before{content:"\\00a0"}
   .watermark{position:fixed;top:50%;left:50%;width:85%;text-align:center;transform:translate(-50%,-50%) rotate(-32deg);font-size:52px;font-weight:bold;z-index:10;color:rgba(60,60,60,.22);-webkit-print-color-adjust:exact;overflow-wrap:anywhere;pointer-events:none}
   header,footer{break-inside:avoid}
   h1,h2,h3{line-height:1.15}
@@ -92,6 +93,7 @@ export function buildHeaderFooterDocument(innerHtml: string, margins = DEFAULT_M
   html,body{margin:0;padding:0}
   body{font-family:${FONT_STACK};font-size:9px;color:#444;width:100%;padding:0 ${margins.right}mm 0 ${margins.left}mm;box-sizing:border-box}
   p{margin:0;white-space:pre-wrap}
+  p:empty::before{content:"\\00a0"}
   ${sectionTableStyles('body')}
   ${TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}
   img{display:block;max-width:160px;height:auto}

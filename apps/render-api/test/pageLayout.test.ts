@@ -79,6 +79,22 @@ it('serializes zero heading spacing and retains spacing after dynamic table expa
   expect(html).toMatch(/<table[^>]*data-gap-before="24"/);
 });
 
+it('reserves header clearance and preserves empty lines in each print document', async () => {
+  const section = {type:'doc',content:[{type:'paragraph'},{type:'paragraph',attrs:{gapAfter:24}}]};
+  await renderTemplateToPdf({body:section,header:section,footer:section,page:{
+    marginsMm:{top:25.4,left:10,right:10,bottom:10},headerGapMm:12.7
+  }},{},{fetchImpl:async (_,init)=>{
+    const form=init!.body as FormData;
+    expect(Number(form.get('marginTop'))).toBeCloseTo(1.75);
+    for (const file of form.getAll('files') as File[]) {
+      const html=await file.text();
+      expect(html).toContain('<p></p>');
+      expect(html).toContain('p:empty::before');
+    }
+    return new Response('pdf');
+  }});
+});
+
 it('includes configured watermark appearance in the print document', async () => {
   const files = await documents({watermark:'DRAFT',watermarkStyle:{opacity:40,tilt:10,size:72,color:'#123456'}});
   const html = files.get('index.html');

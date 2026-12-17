@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, ReactNodeViewRenderer, useEditor } from '@tiptap/react';
+import {MatrixSample,SampleContext} from './components/MatrixSample';
 import { DEFAULT_WATERMARK, GAP_CSS, GAP_SIZES, TABLE_BORDER_CSS, DEFAULT_MARGINS_MM, IMAGE_SIZE_WIDTHS, SAFE_KEY_REGEX, createExtensions, type PageSettings, type TemplateDef } from '@pdf-templates/schema';
 import { DOMSerializer, type Node as DocumentNode } from '@tiptap/pm/model';
 import { TextTools } from './components/TextTools';
@@ -68,7 +69,19 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
 
 
 
-  const extensions = useMemo(() => createExtensions({ resizableTables: true, imageView:({node}) => imageView(node) }), []);
+  const sample = useMemo(()=>{try{return JSON.parse(dataText)}catch{return {}}},[dataText]);
+  const extensions = useMemo(() => createExtensions({ resizableTables: true, matrixView:ReactNodeViewRenderer(MatrixSample), imageView:({node}) => imageView(node) }), []);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const [menu,setMenu] = useState<{x:number;y:number;more:boolean}|null>(null);
+  const [recent,setRecent] = useState<string[]>([]);
+  useEffect(()=>{
+    if (!menu) return;
+    const close=(e:PointerEvent)=>{if (!(e.target as Element).closest('.editor-popup,.context-tools')) setMenu(null)};
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setMenu(null)};
+    document.addEventListener('pointerdown',close,true);
+    document.addEventListener('keydown',escape);
+    return ()=>{document.removeEventListener('pointerdown',close,true);document.removeEventListener('keydown',escape)};
+  },[menu]);
   const options = { editable:entry.canEdit !== false, extensions, shouldRerenderOnTransaction: true };
   const body = useEditor({ ...options, content: entry.template.body });
   const header = useEditor({ ...options, content: entry.template.header });
@@ -236,6 +249,16 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
 
 
 
+  const commands = Array.from(toolbar.current?.querySelectorAll<HTMLButtonElement>('button') ?? []);
+  const commandKey = (button:HTMLButtonElement) => ['Bold','Italic'].includes(button.title) ? button.title : button.textContent?.trim() || button.title;
+  const commandNames:Record<string,string> = {H1:'Heading 1',H2:'Heading 2',H3:'Heading 3',Left:'Align left',Center:'Align center',Right:'Align right'};
+  const availableRecent = recent.filter(key=>commands.some(button=>commandKey(button)===key));
+  const menuCommand = (key:string) => {
+    const button=commands.find(button=>commandKey(button)===key);
+    return button && <B key={key} active={button.classList.contains('active') || button.getAttribute('aria-pressed')==='true'}
+      disabled={button.disabled} onClick={()=>button.click()}>{commandNames[key] ?? key}</B>;
+  };
+  const menuPosition = menu ? {left:menu.x,top:menu.y,maxHeight:`calc(100dvh - ${menu.y+8}px)`} : undefined;
   return (
     <div className="layout">
       <section className="left">
@@ -248,15 +271,29 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         <label className="guide-toggle"><input type="checkbox" checked={showMargins} onChange={e => setShowMargins(e.target.checked)} /> Show margin guides</label>
         <fieldset className="document-controls" disabled={entry.canEdit===false}>
         <style>{GAP_CSS + TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}</style>
-        <div className="toolbar">
-          <B onClick={() => chain().toggleBold().run()} active={editor.isActive('bold')} title="Bold"><strong>B</strong></B>
-          <B onClick={() => chain().toggleItalic().run()} active={editor.isActive('italic')} title="Italic"><em>I</em></B>
+        {menu && !menu.more && <div className="editor-popup" aria-label="Editing options" style={menuPosition}>
+          {availableRecent.length>0 && <><span className="menu-heading">Recently used</span>{availableRecent.map(menuCommand)}</>}
+          <span className="menu-heading">General options</span>
+          {['Bold','Italic','Underline','Left','Center','Right','Insert table'].map(menuCommand)}
+          <button type="button" className="menu-next" onMouseDown={e=>e.preventDefault()} onClick={()=>setMenu({...menu,more:true})}>More <span aria-hidden="true">›</span></button>
+        </div>}
+        <div ref={toolbar} className={'toolbar'+(menu?.more?' context-tools':'')}
+          style={menu?.more?menuPosition:undefined}
+          onClick={e=>{
+            const button=(e.target as Element).closest('button');
+            const label=button && !button.hasAttribute('data-menu-nav') && commandKey(button);
+            if(label){setRecent(old=>[label,...old.filter(v=>v!==label)].slice(0,5));setMenu(null)}
+          }}>
+          {menu?.more && <><button type="button" data-menu-nav="" className="menu-back" onMouseDown={e=>e.preventDefault()} onClick={()=>setMenu({...menu,more:false})}>‹ Back</button><span className="menu-heading">Text and headings</span></>}
+          <B onClick={() => chain().toggleBold().run()} active={editor.isActive('bold')} title="Bold"><strong>{menu?.more?'Bold':'B'}</strong></B>
+          <B onClick={() => chain().toggleItalic().run()} active={editor.isActive('italic')} title="Italic"><em>{menu?.more?'Italic':'I'}</em></B>
           <B onClick={() => chain().toggleHeading({ level: 1 }).run()} active={editor.isActive('heading', { level: 1 })}>H1</B>
           <B onClick={() => chain().toggleHeading({ level: 2 }).run()} active={editor.isActive('heading', { level: 2 })}>H2</B>
           <B onClick={() => chain().toggleHeading({ level: 3 }).run()} active={editor.isActive('heading', { level: 3 })}>H3</B>
           <B onClick={() => chain().toggleBulletList().run()} active={editor.isActive('bulletList')}>• List</B>
           <span className="sep" />
           <TextTools key={part} editor={editor} />
+          {menu?.more && <span className="menu-heading">Tables</span>}
           <details className="tool-menu"><summary>Table</summary><div>
           <label><input type="checkbox" checked={withHeader} onChange={e => setWithHeader(e.target.checked)} /> Include header in new tables</label>
           <B onClick={() => chain().insertTable({ rows: 2, cols: 3, withHeaderRow: withHeader }).run()}>Insert table</B>
@@ -297,6 +334,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <B onClick={() => chain().splitCell().run()} disabled={!editor.can().splitCell()} title="Cursor in a merged cell: split it back">Split cell</B>
           <B onClick={setRepeat} active={!!editor.getAttributes('tableRow').repeatKey} title="Cursor in a row: repeat it per API item">Repeat row</B></div></details>
           <span className="sep" />
+          {menu?.more && <span className="menu-heading">Insert</span>}
           <B onClick={() => openField('variable')}>{'{{ }} Variable'}</B>
           <B onClick={() => openField('matrix')}>Dynamic table</B>
           <B onClick={() => openField('url')}>Image URL</B>
@@ -316,7 +354,10 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
               })} />
           </label>}
           <span className="sep" />
+          {menu?.more && <span className="menu-heading">Paragraph and layout</span>}
           <details className="tool-menu"><summary>Spacing</summary><div>
+            {part==='header' && <label>Space between header and body (mm)<input type="number" min="0" max="50" step="any" value={page.headerGapMm ?? 0}
+              onChange={e=>{if(e.target.validity.valid)updatePage('headerGapMm',e.target.valueAsNumber || 0)}}/></label>}
             {paragraph && <>
               <label>Line height<select value={paragraph.node.attrs.lineHeight ?? ''} onChange={e=>setAttribute(paragraph.pos,'lineHeight',Number(e.target.value)||null)}>
                 <option value="">Default</option>{[1,1.15,1.25,1.5,2].map(v=><option key={v}>{v}</option>)}
@@ -374,7 +415,17 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
             ...(frame && part==='footer' ? {paddingBottom:frameInset*100/sheet[0]+'cqw'} : {})
           }}>
             {frame && <span aria-hidden="true" style={{position:'absolute',pointerEvents:'none',inset:frame.marginMm*100/sheet[0]+'cqw',border:frame.widthPt+'pt solid black'}} />}
-            <EditorContent editor={editor} className="page" data-element-border={part === 'body' && page.bodyBorder ? '' : undefined} />
+            <SampleContext.Provider value={sample}><EditorContent editor={editor} className="page" onContextMenu={e=>{
+              if(entry.canEdit===false)return;
+              e.preventDefault();
+              const hit=editor.view.posAtCoords({left:e.clientX,top:e.clientY});
+              if(hit && (hit.pos<editor.state.selection.from || hit.pos>editor.state.selection.to)){
+                const atom=hit.inside>=0 && editor.state.doc.nodeAt(hit.inside);
+                if(atom && atom.isAtom && !atom.isText)editor.commands.setNodeSelection(hit.inside);
+                else editor.commands.setTextSelection(hit.pos);
+              }
+              setMenu({x:Math.max(4,Math.min(e.clientX,window.innerWidth-248)),y:Math.max(4,Math.min(e.clientY,window.innerHeight-448)),more:false});
+            }} data-element-border={part === 'body' && page.bodyBorder ? '' : undefined} /></SampleContext.Provider>
           </div>
         </div>
         <details className="settings"><summary>Page layout</summary><div className="settings-grid">
