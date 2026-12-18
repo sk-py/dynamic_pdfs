@@ -27,6 +27,11 @@ jobs:
       PDF_TEST_DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/pdf_test
       CRM_SERVICE_KEY: ci-only-service-key
     steps:
+      - name: Generate editor signing key for this release check
+        run: |
+          signing_key=$(openssl rand -hex 32)
+          echo "::add-mask::$signing_key"
+          echo "EDITOR_JWT_SECRET=$signing_key" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
