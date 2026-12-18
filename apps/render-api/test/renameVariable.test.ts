@@ -7,6 +7,20 @@ const image={...chip,section:'footer' as const,attr:'src' as const};
 const refs=[chip,copied,image];
 const sample='{"customer":{"name":"Tatsuno"},"manual":0}';
 
+it.each([true,false])('renames a nested or legacy table including its rows and columns (legacy=%s)',legacy=>{
+  const table={rows:[{part:'Valve'}],columns:[{key:'part',label:'Part'}]};
+  const source=JSON.stringify(legacy?{'abc.parts':table}:{abc:{parts:table}});
+  const ref={...chip,key:'abc.parts',attr:'dataKey' as const};
+  const refs=[ref,{...ref,section:'footer' as const}];
+  const all=planRename(refs,ref,source,'order.parts',true);
+  expect(all.changes).toHaveLength(2);
+  expect(JSON.parse(all.text)).toEqual(legacy?{order:{parts:table}}:{abc:{},order:{parts:table}});
+  const one=planRename(refs,ref,source,'order.parts',false);
+  expect(one.changes).toHaveLength(1);
+  expect(JSON.parse(one.text)).toEqual({...JSON.parse(source),order:{parts:table}});
+  expect(()=>planRename(refs,ref,one.text,'order.parts',true)).toThrow(/already exists/);
+});
+
 it('splits a pasted chip without modifying the original key or unrelated sample data',()=>{
   const plan=planRename(refs,copied,sample,'customer.contact',false);
   expect(plan.changes).toEqual([{...copied,value:'customer.contact'}]);

@@ -1,4 +1,7 @@
 * { box-sizing: border-box; }
+.payload-actions { display: flex; gap: 6px; margin-top: 8px; }
+.payload-resizer[data-expanded=true] { height: 75dvh !important; resize: none; }
+.payload-resizer { height: 320px; min-height: 160px; min-width: 0; overflow: hidden; resize: vertical; padding-bottom: 10px; margin-top: 8px; border: 1px solid #ddd; border-radius: 4px; }
 body { margin: 0; font-family: system-ui, sans-serif; color: #111; }
 .layout { display:grid; grid-template-columns:minmax(0,var(--editor-share,50%)) 10px minmax(0,1fr); height:100dvh; }
 .layout[data-pane]:not([data-pane=both]){grid-template-columns:minmax(0,1fr)}

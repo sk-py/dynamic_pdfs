@@ -98,8 +98,8 @@ export function buildHeaderFooterDocument(innerHtml: string, margins = DEFAULT_M
   ${TABLE_BORDER_CSS + ELEMENT_BORDER_CSS}
   img{display:block;max-width:160px;height:auto}
   img[width]{max-width:100%}
-  table td:nth-child(2) p:first-child{font-size:16px;font-weight:700;color:#111}
-  table td:nth-child(2) p:nth-child(2){font-size:9px;font-weight:700}
+  table td:nth-child(2) p:first-child{font-size:var(--pdf-cell-font-size,16px);font-weight:var(--pdf-cell-font-weight,700);color:var(--pdf-cell-color,#111)}
+  table td:nth-child(2) p:nth-child(2){font-size:var(--pdf-cell-font-size,9px);font-weight:var(--pdf-cell-font-weight,700)}
 ${GAP_CSS}
 </style></head><body><div style="width:100%;font-size:10px;color:#333">${applyPageTokens(innerHtml)}</div></body></html>`;
 }

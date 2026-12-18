@@ -37,11 +37,13 @@ Click a cell to target its table. **Table → Select whole table** selects the e
 
 New dynamic tables add a sample entry with empty rows and a starter column. Fill in its `key` and `value` (heading), or use the existing `label` spelling. Existing sample entries are preserved. Inside **Sample data**, Ctrl+F opens JSON search and the gutter arrows collapse objects and arrays. Ctrl+S saves and Ctrl+P previews while the editor has focus. On macOS use Command in place of Ctrl.
 
+Select a dynamic table and open **Table → Use default header style** to turn its standard heading appearance on or off. The header stays visible either way. For a per-request override, send `useDefaultHeaderStyle` as a boolean alongside `columns` and `rows`. Omit it to use the saved template setting. Each column can set `headerTextStyle` for its own heading using the same properties as cell `textStyle`. For example, `{"key":"total","label":"Total","headerTextStyle":{"fontWeight":"bold","textAlign":"right"}}` makes just the Total heading bold and right-aligned, even with the default style off.
+
 For a layout table, clear **Include header in new tables** before inserting. Dynamic tables also have an **Include header** checkbox. To change an existing table, click a cell or select the dynamic table placeholder, then open **Table**. **Toggle header row** switches the first row between labels and ordinary cells in a fixed table. **Table borders → Hide** removes the lines from that table in the editor and PDF.
 
 - **Fixed layout:** Use **Table → Insert table**. Add/delete rows or columns, drag column widths, merge selected cells, or split a merged cell. Use a header row for column labels across printed pages.
 - **Repeat one designed row:** Place the cursor in the row and select **Repeat row**. Enter a top-level array key such as `items`. Put chips such as `name` and `qty` in the row. A sample value of `{"items":[{"name":"Seal wire","qty":5},{"name":"Keypad","qty":1}]}` produces two rows. Item fields take precedence over root fields. Use `item.name` for an explicit item field or `this` for an array of strings. Select Repeat row again to remove repetition.
-- **Columns and rows supplied by the host:** Choose **Dynamic table** and enter the top-level key `table`. Paste the following into **Sample data**. Column order comes from the array, and each column key reads that field from its row.
+- **Columns and rows supplied by the host:** Choose **Dynamic table** and enter `table` for the example below. A dotted key such as `abc.tables.table` creates the table inside `abc → tables → table` in the sample data. Column order comes from the array, and each column key reads that field from its row.
 
 ```json
 {

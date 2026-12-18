@@ -1,10 +1,11 @@
 import { generateHTML } from '@tiptap/html/server';
 import {
   SAFE_FONT_SIZE_REGEX,
-  SAFE_HEX_COLOR_REGEX,
+  matrixHeaderStyle,
   SAFE_KEY_REGEX,
   IMAGE_LABEL_PLACEMENTS,
   matrixStyle,
+  matrixAtPath,
   createExtensions,
   type JSONNode,
 } from '@pdf-templates/schema';
@@ -57,7 +58,7 @@ const textNode = (text: string): JSONNode[] => (text.length > 0 ? [{ type: 'text
 
 const imageSourcePattern = /^(https?:\/\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i;
 
-type MatrixColumn = { key: string; label?: string; value?: string; type?: string; imageWidth?: number; imageHeight?: number; imagePlacement?: string; imageLabel?: string; imageLabelPlacement?: string };
+type MatrixColumn = { key: string; label?: string; value?: string; type?: string; textStyle?: unknown; headerTextStyle?: unknown; imageWidth?: number; imageHeight?: number; imagePlacement?: string; imageLabel?: string; imageLabelPlacement?: string };
 
 function imageDimension(value: unknown, max: number) {
   if (typeof value === 'number' && Number.isFinite(value)) return Math.max(1, Math.min(max, Math.round(value)));
@@ -98,10 +99,9 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
   const dataKey = String(node.attrs?.dataKey ?? '');
   if (!SAFE_KEY_REGEX.test(dataKey)) throw new TemplateError(`Invalid matrix dataKey: "${dataKey}"`);
 
-  const headerBg = SAFE_HEX_COLOR_REGEX.test(node.attrs?.headerBg) ? node.attrs!.headerBg : '#f1f5f9';
   const fontSize = SAFE_FONT_SIZE_REGEX.test(node.attrs?.fontSize) ? node.attrs!.fontSize : '12px';
 
-  const matrix = root[dataKey];
+  const matrix = matrixAtPath(root,dataKey);
   const columns: MatrixColumn[] =
     isPlainObject(matrix) && Array.isArray(matrix.columns) ? matrix.columns : [];
   const rows: unknown[] = isPlainObject(matrix) && Array.isArray(matrix.rows) ? matrix.rows : [];
@@ -114,7 +114,7 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
     type: 'tableRow',
     content: columns.map((col) => ({
       type: 'tableHeader',
-      attrs: { verticalAlign:node.attrs?.verticalAlign, style: `background-color: ${headerBg}; font-size: ${fontSize};` },
+      attrs: { verticalAlign:node.attrs?.verticalAlign, style: inlineStyle(matrixHeaderStyle(node.attrs ?? {}, matrix?.useDefaultHeaderStyle, col?.headerTextStyle)) },
       content: [{ type: 'paragraph', content: textNode(String(col?.label ?? col?.value ?? '')) }],
     })),
   };
@@ -125,9 +125,9 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
       const raw = isPlainObject(row) && col && has(row, String(col.key)) ? row[String(col.key)] : null;
       return {
         type: 'tableCell',
-        attrs: { verticalAlign:node.attrs?.verticalAlign, style: Object.entries({
-          fontSize, ...matrixStyle((col as MatrixColumn & {textStyle?:unknown})?.textStyle, isPlainObject(raw) && raw.textStyle)
-        }).map(([key,value])=>key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+': '+value+';').join(' ') },
+        attrs: { verticalAlign:node.attrs?.verticalAlign, style: inlineStyle({
+          fontSize, ...matrixStyle(col?.textStyle, isPlainObject(raw) && raw.textStyle)
+        }) },
         content: matrixCell(col?.type !== 'image' && isPlainObject(raw) && has(raw,'value') ? raw.value : raw, col, row),
       };
     }),
@@ -136,6 +136,10 @@ function buildMatrixTable(node: JSONNode, root: Record<string, any>): JSONNode |
   const content = node.attrs?.withHeader === false ? bodyRows : [headerRow, ...bodyRows];
   if (!content.length) return null;
   return { type:'table', attrs:{gapBefore:node.attrs?.gapBefore, gapAfter:node.attrs?.gapAfter, borders:node.attrs?.borders, elementBorder:node.attrs?.elementBorder, elementPadding:node.attrs?.elementPadding}, content };
+}
+
+function inlineStyle(style: Record<string,string>): string {
+  return Object.entries(style).map(([key,value])=>key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+': '+value+';').join(' ');
 }
 
 function walk(nodes: JSONNode[], root: Record<string, any>, scope: unknown, depth: number): JSONNode[] {

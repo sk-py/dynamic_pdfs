@@ -6,7 +6,10 @@ import { addSampleVariable } from '../../editor/src/sampleData';
 
 it('adds matrix scaffolding without replacing existing or manually edited data',()=>{
   const seeded=addSampleVariable('{"job":"42"}','service.parts',true);
-  expect(JSON.parse(seeded)).toEqual({job:'42','service.parts':{rows:[],columns:[{key:'',value:''}]}});
+  expect(JSON.parse(seeded)).toEqual({job:'42',service:{parts:{rows:[],columns:[{key:'',value:''}]}}});
+  const legacy='{"service.parts":{"rows":[{"name":"Existing"}]}}';
+  expect(addSampleVariable(legacy,'service.parts',true)).toBe(legacy);
+  expect(()=>addSampleVariable('{"service":1}','service.parts',true)).toThrow(/blocks the path/);
   expect(addSampleVariable(seeded,'service.parts',true)).toBe(seeded);
 });
 

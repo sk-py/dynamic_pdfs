@@ -4,6 +4,7 @@ import {MatrixSample,SampleContext} from './components/MatrixSample';
 import { DEFAULT_WATERMARK, GAP_CSS, GAP_SIZES, TABLE_BORDER_CSS, DEFAULT_MARGINS_MM, IMAGE_SIZE_WIDTHS, SAFE_KEY_REGEX, createExtensions, type PageSettings, type TemplateDef } from '@pdf-templates/schema';
 import { DOMSerializer, type Node as DocumentNode } from '@tiptap/pm/model';
 import { TextTools } from './components/TextTools';
+import { CellTextTools } from './components/CellTextTools';
 import { ELEMENT_BORDER_CSS } from '@pdf-templates/schema';
 import { NodeSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
@@ -36,7 +37,7 @@ function imageView(node: DocumentNode) {
   return { dom };
 }
 
-export function TemplateEditor({ entry, session, close }: { entry: Entry; session: Session; close: () => void }) {
+export function TemplateEditor({ entry, session, close,onCreated }: { entry: Entry; session: Session; close: () => void;onCreated:(id:string)=>void }) {
   const [name, setName] = useState(entry.name);
   const [pane,setPane]=useState<'both'|'editor'|'preview'>('both');
   const [editorShare,setEditorShare]=useState(50);
@@ -145,11 +146,13 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
 
 
   const { doc, selection } = editor.state;
-  const chip=selection instanceof NodeSelection && selection.node.type.name==='variableChip'?selection.node:null;
+  const selectedBinding=selection instanceof NodeSelection ? selection.node : null;
+  const bindingKey=selectedBinding?.type.name==='variableChip' ? selectedBinding.attrs.key :
+    selectedBinding?.type.name==='dynamicMatrixTable' ? selectedBinding.attrs.dataKey : null;
   const editors={header:header!,body:body!,footer:footer!};
   const sections=Object.keys(editors) as Section[];
   function prepareRename() {
-    if(!rename || !chip)return;
+    if(!rename || !bindingKey)return;
     const refs=references({header:header!.state.doc,body:body!.state.doc,footer:footer!.state.doc});
     const selected=refs.find(ref=>ref.section===part && ref.pos===selection.from);
     if(!selected)throw Error('Select a variable to rename.');
@@ -179,7 +182,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
     undoRenames.current.push({ready:value=>value===text && sections.every((s,i)=>editors[s].state.doc.eq(after[i])),undo:()=>update(true)});
     setRename(null);notify('Variable updated',false);
   }
-  function openRename(){if(chip){setMenu(null);setRename({name:chip.attrs.key,all:false})}}
+  function openRename(){if(bindingKey){setMenu(null);setRename({name:bindingKey,all:false})}}
   const borderTargets = [];
   if (selection instanceof NodeSelection) borderTargets.push({node:selection.node, pos:selection.from});
   for (let depth = selection.$from.depth; depth > 0; depth--) {
@@ -265,6 +268,10 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
   }
   const hasTable = !!table;
   const cell = borderTargets.find(({node})=>node.type.name === 'tableCell' || node.type.name === 'tableHeader');
+  const singleCell = selection instanceof CellSelection
+    ? (selection.$anchorCell.pos === selection.$headCell.pos && selection.$anchorCell.nodeAfter
+      ? {node: selection.$anchorCell.nodeAfter, pos: selection.$anchorCell.pos} : undefined)
+    : cell;
   const paragraph = borderTargets.find(({node})=>node.type.name === 'paragraph' || node.type.name === 'heading');
   function setAttribute(pos:number,key:string,value:unknown) {
     if (!editor) return;
@@ -295,7 +302,9 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
       const res = await request(path, session.token, saved.id ? 'PUT' : 'POST', {
         ...draft(), revision: saved.revision, assignments: !session.companyWorkspace && session.role === 'master_admin' ? assignments : undefined
       });
-      setSaved(await res.json());
+      const revision=await res.json();
+      setSaved(revision);
+      if(!saved.id)onCreated(revision.id);
       notify('Template saved',false);
       setStatus({kind:'idle'});
     } catch (e) { setStatus({kind:'idle'}); notify((e as Error).message); }
@@ -351,7 +360,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         {menu && !menu.more && <div className="editor-popup" aria-label="Editing options" style={menuPosition}>
           {availableRecent.length>0 && <><span className="menu-heading">Recently used</span>{availableRecent.map(menuCommand)}</>}
           <span className="menu-heading">General options</span>
-          {chip && <B onClick={openRename}>Change variable…</B>}
+          {bindingKey && <B onClick={openRename}>Change variable…</B>}
           {['Bold','Italic','Underline','Left','Center','Right','Insert table'].map(menuCommand)}
           <button type="button" className="menu-next" onMouseDown={e=>e.preventDefault()} onClick={()=>setMenu({...menu,more:true})}>More <span aria-hidden="true">›</span></button>
         </div>}
@@ -371,6 +380,8 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <B onClick={() => chain().toggleBulletList().run()} active={editor.isActive('bulletList')}>• List</B>
           <span className="sep" />
           <TextTools key={part} editor={editor} />
+          {singleCell && tableType === 'table' && <CellTextTools css={singleCell.node.attrs.style ?? ''}
+            update={style => setAttribute(singleCell.pos, 'style', style)} />}
           {menu?.more && <span className="menu-heading">Tables</span>}
           <details className="tool-menu"><summary>Table{table && ' ('+tableName+')'}</summary><div>
           <B onClick={() => {
@@ -379,6 +390,11 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           }}>Insert table</B>
           <B disabled={!table} onClick={()=>table && chain().setNodeSelection(table.pos).run()}>Select whole table</B>
           <B disabled={!hasTable} onClick={() => tableType === 'table' ? chain().toggleHeaderRow().run() : chain().updateAttributes(tableType,{withHeader:editor.getAttributes(tableType).withHeader === false}).run()}>Toggle header row</B>
+          {table && tableType === 'dynamicMatrixTable' && <label>
+            <input type="checkbox" checked={table.node.attrs.useDefaultHeaderStyle !== false}
+              onChange={e => setAttribute(table.pos,'useDefaultHeaderStyle',e.target.checked)} />
+            Use default header style
+          </label>}
           <label>Table borders<select disabled={!table} value={table?.node.attrs.borders ?? ''} onChange={e => table && setAttribute(table.pos,'borders',e.target.value || null)}>
             <option value="">Section default</option><option value="visible">Show</option><option value="hidden">Hide</option>
           </select></label>
@@ -416,7 +432,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
           <span className="sep" />
           {menu?.more && <span className="menu-heading">Insert</span>}
           <B onClick={() => openField('variable')}>{'{{ }} Variable'}</B>
-          {chip && <B onClick={openRename}>Change variable…</B>}
+          {bindingKey && <B onClick={openRename}>Change variable…</B>}
           {undoRenames.current.length>0 && <button type="button" ref={undoButton}
             disabled={!undoRenames.current.at(-1)?.ready(dataText)}
             onClick={()=>{const change=undoRenames.current.at(-1);if(change?.ready(dataText)){undoRenames.current.pop();change.undo();notify('Variable change undone',false)}}}>Undo variable change</button>}
@@ -510,7 +526,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
         }}/>}
         {rename && <dialog ref={renameDialog} aria-label="Change variable" onCancel={()=>setRename(null)}>
           <form onSubmit={e=>{e.preventDefault();applyRename()}}>
-            <h2>Change variable</h2><p>Current key: <code>{chip?.attrs.key}</code></p>
+            <h2>Change variable</h2><p>Current key: <code>{bindingKey}</code></p>
             <label>New key<input autoFocus value={rename.name} onFocus={e=>e.target.select()} onChange={e=>setRename({...rename,name:e.target.value})}/></label>
             <label>Apply to<select value={rename.all?'all':'one'} onChange={e=>setRename({...rename,all:e.target.value==='all'})}>
               <option value="one">Change this occurrence</option><option value="all">Rename everywhere in this template</option>
@@ -540,7 +556,7 @@ export function TemplateEditor({ entry, session, close }: { entry: Entry; sessio
               if(entry.canEdit===false)return;
               e.preventDefault();
               const hit=editor.view.posAtCoords({left:e.clientX,top:e.clientY});
-              if(hit && hit.inside>=0 && editor.state.doc.nodeAt(hit.inside)?.type.name==='variableChip'){
+              if(hit && hit.inside>=0 && ['variableChip','dynamicMatrixTable'].includes(editor.state.doc.nodeAt(hit.inside)?.type.name ?? '')){
                 editor.commands.setNodeSelection(hit.inside);
               }else if(hit && (hit.pos<editor.state.selection.from || hit.pos>editor.state.selection.to)){
                 const atom=hit.inside>=0 && editor.state.doc.nodeAt(hit.inside);

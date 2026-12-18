@@ -6,7 +6,9 @@ export function addSampleVariable(text: string, key: string, matrix = false): st
   const sample: unknown = JSON.parse(text);
   if (!isObject(sample)) throw new Error('Sample data must be a JSON object.');
   let parent = sample;
-  const path = matrix ? [key] : key.split('.');
+  // Keep previously saved literal keys usable without shadowing their data.
+  if (matrix && Object.hasOwn(sample,key)) return text;
+  const path = key.split('.');
   for (const [index, field] of path.entries()) {
     const last = index === path.length - 1;
     if (!Object.hasOwn(parent, field)) {

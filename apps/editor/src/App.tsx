@@ -1,19 +1,45 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import {navigate,readRoute,subscribeRoute} from './editorRoute';
 import { Administration } from './Administration';
 import { MasterAdminLogin } from './MasterAdminLogin';
 import { PayloadDialog } from './components/PayloadDialog';
 import { TemplateEditor } from './TemplateEditor';
 import { request, rememberSession, restoreSession, type Entry, type Session } from './api/client';
 
+const emptyTemplate:Entry={name:'Untitled template',sample:{},template:{body:{type:'doc',content:[{type:'paragraph'}]}}};
+const library=()=>navigate('library');
+
+function DocumentScreen({id,session}:{id:string|null;session:Session}) {
+  const [result,setResult]=useState<{id:string|null;entry?:Entry;error?:string}>(()=>({id,entry:id?undefined:emptyTemplate}));
+  useEffect(()=>{
+    if(!id){setResult({id:null,entry:emptyTemplate});return}
+    if(result.id===id && result.entry)return;
+    let current=true;
+    request('/v1/templates/'+encodeURIComponent(id),session.token).then(r=>r.json())
+      .then(entry=>{if(current)setResult({id,entry})})
+      .catch(e=>{if(current)setResult({id,error:e.message})});
+    return ()=>{current=false};
+  },[id,session]);
+  if(result.id!==id || !result.entry)return <main className="library">
+    <button onClick={library}>Back to library</button>
+    {result.id===id && result.error?<p role="alert">{result.error}</p>:<p>Opening template…</p>}
+  </main>;
+  return <TemplateEditor entry={result.entry} session={session} close={library} onCreated={newId=>{
+    if(readRoute(window.location.search).screen!=='new')return;
+    setResult({...result,id:newId});
+    navigate('template',newId,true);
+  }}/>;
+}
+
 export function App() {
+  const search=useSyncExternalStore(subscribeRoute,()=>window.location.search);
+  const route=readRoute(search);
   const [session, setSession] = useState<Session|undefined>(restoreSession);
   function signedIn(value:Session) {
     rememberSession(value);
-    setEntry(undefined);setAdmin(false);setSelected(undefined);setRows(undefined);
+    setSelected(undefined);setRows(undefined);setConfirmDelete(undefined);
     setSession(value);
   }
-  const [entry, setEntry] = useState<Entry>();
-  const [admin,setAdmin] = useState(false);
   type Row = { appId?:string;companyId?:string;canEdit?:boolean; id:string; name:string; revision:number; payloadPath:string };
   const [rows, setRows] = useState<Row[]>();
   const [selected, setSelected] = useState<Row>();
@@ -43,16 +69,22 @@ export function App() {
           event.data?.type === 'pdf-editor.launch' && typeof event.data.launchCode === 'string') void connect(event.data.launchCode);
     };
     window.addEventListener('message', listener);
-    if(!session) for (const origin of allowed) window.parent.postMessage({type:'pdf-editor.ready'}, origin);
+    for (const origin of allowed) window.parent.postMessage({type:'pdf-editor.ready'}, origin);
     return () => window.removeEventListener('message',listener);
   }, [embedded]);
+  useEffect(()=>{
+    if(!embedded || !session)return;
+    const origins=document.querySelector<HTMLMetaElement>('meta[name="pdf-host-origins"]')?.content || import.meta.env.VITE_HOST_ORIGINS || '';
+    for(const origin of origins.split(',').map((value:string)=>value.trim()).filter(Boolean))
+      window.parent.postMessage({type:'pdf-editor.route',screen:route.screen,templateId:route.templateId},origin);
+  },[embedded,session,route.screen,route.templateId]);
   useEffect(() => {
-    if (!session || entry || admin) return;
+    if (!session || route.screen!=='library') return;
     let active = true;
     request('/v1/templates', session.token).then(r => r.json()).then(data => { if (active) setRows(data); })
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
-  }, [session, entry, admin, listVersion]);
+  }, [session, route.screen, listVersion]);
   async function remove(row:Row) {
     if (!session || deleting) return;
     setDeleting(true);
@@ -65,22 +97,22 @@ export function App() {
     } catch (e) { setError((e as Error).message); }
     finally { setDeleting(false); }
   }
-  async function open(id: string) {
-    try { setError(''); setEntry(await (await request('/v1/templates/' + id, session!.token)).json()); }
-    catch (e) { setError((e as Error).message); }
-  }
+  function open(id:string){setError('');navigate('template',id)}
   if (!session && !embedded) return <main className="library standalone-login">
     <MasterAdminLogin signedIn={signedIn} connect={connect}/>
     {error && <p role="alert">{error}</p>}
   </main>;
-  if (session?.companyWorkspace && session.role==='master_admin' && admin) return <Administration session={session} close={()=>setAdmin(false)}/>;
-  if (session && entry) return <TemplateEditor entry={entry} session={session} close={() => { setRows(undefined); setEntry(undefined); }}/>;
+  if(session && route.screen==='admin' && session.companyWorkspace && session.role==='master_admin')
+    return <Administration session={session} close={library}/>;
+  if(session && ((route.screen==='admin') || (route.screen==='new' && session.companyWorkspace && session.role!=='master_admin')))
+    return <main className="library"><p role="alert">Access denied.</p><button onClick={library}>Back to library</button></main>;
+  if(session && (route.screen==='template' || route.screen==='new'))
+    return <DocumentScreen key={session.token} id={route.templateId} session={session}/>;
   return <main className="library">
     <header><h1>Template library</h1>
-    <div className="row-actions">{session?.companyWorkspace && session.role==='master_admin' && <button onClick={()=>setAdmin(true)}>Administration</button>}
+    <div className="row-actions">{session?.companyWorkspace && session.role==='master_admin' && <button onClick={()=>navigate('admin')}>Administration</button>}
     {session?.localAdmin && <button onClick={()=>void signOut()}>Sign out</button>}
-    {session && (!session.companyWorkspace || session.role==='master_admin') && <button className="primary"  onClick={() => setEntry({name:'Untitled template', sample:{},
-      template:{body:{type:'doc',content:[{type:'paragraph'}]}}})}>Create template</button>}</div></header>
+    {session && (!session.companyWorkspace || session.role==='master_admin') && <button className="primary" onClick={()=>navigate('new')}>Create template</button>}</div></header>
     {session ? <>
       <p>{session.localAdmin ? session.userId : <>{session.appId.toUpperCase()} · Company {session.companyId} · {session.role === 'master_admin' ? 'Master admin' : 'Assigned templates'}</>}</p>
       <div className="list-tools"><h2>Templates <small>{rows?.length}</small></h2>

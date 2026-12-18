@@ -11,6 +11,15 @@ const repeatTable = (key: string, ...cells: any[]) =>
   ({ type: 'table', content: [{ type: 'tableRow', attrs: { repeatKey: key }, content: cells }] });
 
 describe('variables', () => {
+  it('keeps editable cell styles local when substituting a variable in a repeated row', () => {
+    const styled = { ...cell(P(chip('name'))), attrs: { style: 'font-style: italic; text-align: right;' } };
+    const html = renderDocToHtml(doc(repeatTable('items', styled, cell(P(T('Unstyled'))))), {
+      items: [{ name: 'First' }, { name: 'Second' }],
+    });
+    expect(html.match(/font-style: italic/g)).toHaveLength(2);
+    expect(html.match(/<td><p>Unstyled<\/p><\/td>/g)).toHaveLength(2);
+    expect(html).toContain('<p>Second</p>');
+  });
   it('renders styled and linked variable text', () => {
     const html = renderDocToHtml(doc(P(chip('name', [
       {type:'textStyle',attrs:{fontFamily:'serif',fontSize:'18px',color:'#804010'}},
@@ -94,6 +103,15 @@ describe('repeat rows', () => {
 
 describe('matrix table', () => {
   const matrixDoc = (attrs: any = {}) => doc({ type: 'dynamicMatrixTable', attrs: { dataKey: 'm', ...attrs } });
+  it('renders nested matrix paths and preserves old literal dotted keys',()=>{
+    const template=matrixDoc({dataKey:'abc.tables.table'});
+    const matrix=(value:string)=>({columns:[{key:'part'}],rows:[{part:value}]});
+    const legacy={'abc.tables.table':matrix('Legacy row')};
+    expect(renderDocToHtml(template,legacy)).toContain('Legacy row');
+    const html=renderDocToHtml(template,{...legacy,abc:{tables:{table:matrix('Nested row')}}});
+    expect(html).toContain('Nested row');
+    expect(html).not.toContain('Legacy row');
+  });
   const data = { m: { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [{ a: 1, b: null }] } };
 
   it('inherits column formatting and overrides individual cell properties', () => {
@@ -104,6 +122,23 @@ describe('matrix table', () => {
     expect(html).toContain('<p>0</p>');
     for (const css of ['font-weight: bold','text-align: right','color: #abc','font-style: italic']) expect(html).toContain(css);
     expect(html).not.toContain('position: fixed');
+  });
+
+  it('styles individual headings independently of data cells and honors the request override', () => {
+    const payload = { ...data.m, columns: [
+      { key: 'a', label: 'A', headerTextStyle: { fontStyle: 'italic', position: 'fixed' } },
+      { key: 'b', label: 'B' },
+    ] };
+    const template = matrixDoc({ useDefaultHeaderStyle: false, headerBg: '#ccc' });
+    const plain = renderDocToHtml(template, { m: payload });
+    expect(plain.match(/background-color: transparent/g)).toHaveLength(2);
+    expect(plain.match(/font-style: italic/g)).toHaveLength(1);
+    expect(plain).toMatch(/<th[^>]*font-style: italic[^>]*><p>A<\/p>/);
+    expect(plain).not.toContain('position: fixed');
+    const styled = renderDocToHtml(template, { m: { ...payload, useDefaultHeaderStyle: true } });
+    expect(styled.match(/background-color: #ccc/g)).toHaveLength(2);
+    const hidden = renderDocToHtml(matrixDoc({ withHeader: false }), { m: { ...payload, useDefaultHeaderStyle: true } });
+    expect(hidden).not.toContain('<th');
   });
 
   it('keeps borderless data rows when headings are disabled', () => {

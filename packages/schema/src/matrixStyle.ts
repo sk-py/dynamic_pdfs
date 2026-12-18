@@ -1,3 +1,5 @@
+import { SAFE_FONT_SIZE_REGEX, SAFE_HEX_COLOR_REGEX } from './keys';
+
 export const matrixStyleOptions = {
   fontWeight: ['normal','bold','400','500','600','700'],
   fontStyle: ['normal','italic'],
@@ -21,4 +23,13 @@ export function matrixStyle(...sources: unknown[]): Record<string,string> {
     }
   }
   return result;
+}
+
+export function matrixHeaderStyle(attrs: Record<string, any>, payloadDefault: unknown, cellStyle: unknown): Record<string,string> {
+  const useDefaults = typeof payloadDefault === 'boolean' ? payloadDefault : attrs.useDefaultHeaderStyle !== false;
+  const base: Record<string,string> = useDefaults ? {
+    backgroundColor: SAFE_HEX_COLOR_REGEX.test(attrs.headerBg) ? attrs.headerBg : '#f1f5f9',
+    fontSize: SAFE_FONT_SIZE_REGEX.test(attrs.fontSize) ? attrs.fontSize : '12px',
+  } : { backgroundColor: 'transparent', fontWeight: 'inherit', fontSize: 'inherit', textAlign: 'inherit' };
+  return { ...base, ...matrixStyle(cellStyle) };
 }

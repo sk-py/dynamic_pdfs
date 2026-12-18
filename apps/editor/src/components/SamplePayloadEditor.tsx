@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { editor } from 'monaco-editor/editor/editor.api';
 import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import 'monaco-editor/editor/contrib/suggest/browser/suggestController';
@@ -32,12 +32,27 @@ jsonDefaults.setDiagnosticsOptions({
   ...jsonDefaults.diagnosticsOptions,
   schemas: [{
     uri: 'inmemory://schemas/sample-payload.json', fileMatch: ['*'],
-    schema: { additionalProperties: { properties: {
-      rows: { items: { properties: imageOptions, additionalProperties:{properties:{value:{},textStyle,...imageOptions}} } },
-      columns: { items: { properties: {
-        key: { type: 'string' }, label: { type: 'string' }, value:{type:'string',description:'Column heading when label is omitted.'}, type: { examples: ['image'] }, textStyle, ...imageOptions,
-      } } },
-    } } },
+    schema: {
+      additionalProperties: { $ref: '#/definitions/payloadValue' },
+      definitions: {
+        payloadValue: {
+          additionalProperties: { $ref: '#/definitions/payloadValue' },
+          items: { $ref: '#/definitions/payloadValue' },
+          properties: {
+            useDefaultHeaderStyle: { type: 'boolean', description: 'Override the template header styling for this render. The header row stays visible if enabled.' },
+            rows: { type: 'array', items: {
+              properties: imageOptions,
+              additionalProperties: { properties: { value: {}, textStyle, ...imageOptions } },
+            } },
+            columns: { type: 'array', items: { properties: {
+              key: { type: 'string' }, label: { type: 'string' },
+              value: { type: 'string', description: 'Column heading when label is omitted.' },
+              type: { examples: ['image'] }, textStyle, headerTextStyle: { ...textStyle, description: 'Style only this column heading.' }, ...imageOptions,
+            } } },
+          },
+        },
+      },
+    },
   }],
   schemaValidation: 'ignore',
 });
@@ -46,6 +61,7 @@ export default function SamplePayloadEditor({ value, onChange, readOnly }: Props
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<editor.IStandaloneCodeEditor | null>(null);
   const initial = useRef({ value, readOnly });
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     const view = editor.create(host.current!, {
@@ -71,5 +87,19 @@ export default function SamplePayloadEditor({ value, onChange, readOnly }: Props
 
   useEffect(() => { instance.current?.updateOptions({ readOnly }); }, [readOnly]);
 
-  return <div ref={host} style={{ height: 320, minWidth: 0, marginTop: 12 }} />;
+  return <>
+    <div className="payload-actions">
+    {!readOnly && <button type="button" onClick={() => {
+      const view = instance.current;
+      view?.focus();
+      view?.trigger('sample-data', 'editor.action.triggerSuggest', {});
+    }}>Show suggestions</button>}
+    <button type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Restore size' : 'Expand editor'}
+    </button>
+    </div>
+    <div className="payload-resizer" data-expanded={expanded}>
+      <div ref={host} style={{ height: '100%' }} />
+    </div>
+  </>;
 }

@@ -49,6 +49,11 @@ export const DynamicMatrixTable = Node.create({
         parseHTML: el => el.getAttribute('data-with-header') !== 'false',
         renderHTML: attrs => attrs.withHeader === false ? {'data-with-header':'false'} : {},
       },
+      useDefaultHeaderStyle: {
+        default: true,
+        parseHTML: el => el.getAttribute('data-default-header-style') !== 'false',
+        renderHTML: attrs => attrs.useDefaultHeaderStyle === false ? {'data-default-header-style':'false'} : {},
+      },
       fontSize: {
         default: '12px',
         parseHTML: (el) => el.getAttribute('data-font-size') ?? '12px',
@@ -143,7 +148,7 @@ export function withImageLayout<T extends AnyNode>(base: T): T {
   }) as T;
 }
 
-/** Adds an inline `style` attribute to cells/headers. Values are only ever written by the server's matrix builder. */
+/** Shared inline styles for editable cells and server-generated matrix cells. */
 export function withCellStyle<T extends AnyNode>(base: T): T {
   return base.extend({
     addAttributes() {
